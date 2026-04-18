@@ -32,11 +32,13 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: true
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
     info:
       path: AppleApp/Sources/iOS/Info.plist
       properties:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
   HTVtvOS:
     type: application
     platform: tvOS
@@ -58,11 +60,13 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: true
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
     info:
       path: AppleApp/Sources/tvOS/Info.plist
       properties:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
 schemes:
   HTViOS:
     build:

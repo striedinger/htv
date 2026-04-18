@@ -23,6 +23,10 @@ public final class AVPlayerEngine: PlayerEngine {
 
         currentChannel = channel
         let playerItem = AVPlayerItem(url: channel.streamURL)
+        playerItem.preferredForwardBufferDuration = 20
+        #if os(iOS) || os(tvOS)
+        playerItem.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+        #endif
         #if os(iOS) || os(tvOS)
         let title = AVMutableMetadataItem()
         title.identifier = .commonIdentifierTitle
@@ -31,11 +35,28 @@ public final class AVPlayerEngine: PlayerEngine {
         playerItem.externalMetadata = [title]
         #endif
         player.replaceCurrentItem(with: playerItem)
+        player.automaticallyWaitsToMinimizeStalling = true
         player.audiovisualBackgroundPlaybackPolicy = .automatic
         player.allowsExternalPlayback = true
         player.isMuted = false
         player.play()
         updateNowPlaying(for: channel)
+    }
+
+    public func play() {
+        player.play()
+    }
+
+    public func pause() {
+        player.pause()
+    }
+
+    public func togglePlayback() {
+        if player.timeControlStatus == .paused {
+            play()
+        } else {
+            pause()
+        }
     }
 
     public func stop() {

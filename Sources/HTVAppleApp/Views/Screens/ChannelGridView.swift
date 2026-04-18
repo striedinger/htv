@@ -48,7 +48,8 @@ public struct ChannelListView: View {
                     Button { onPlay(channel, Array(allFiltered)) } label: {
                         ChannelRow(
                             channel: channel,
-                            isFavorite: store.favoriteIDs.contains(channel.id)
+                            isFavorite: store.favoriteIDs.contains(channel.id),
+                            isFocused: isFocused(channel)
                         )
                     }
                     .id(channel.id)
@@ -135,11 +136,20 @@ public struct ChannelListView: View {
             favoriteIDs: store.favoriteIDs
         ) ?? []
     }
+
+    private func isFocused(_ channel: Channel) -> Bool {
+        #if os(tvOS)
+        focusedChannelID == channel.id
+        #else
+        false
+        #endif
+    }
 }
 
 private struct ChannelRow: View {
     let channel: Channel
     let isFavorite: Bool
+    let isFocused: Bool
 
     private var artworkSize: CGFloat {
         #if os(tvOS)
@@ -156,11 +166,12 @@ private struct ChannelRow: View {
             VStack(alignment: .leading, spacing: tvValue(6, ios: 2)) {
                 Text(channel.name)
                     .font(tvValue(.title3, ios: .body))
+                    .foregroundStyle(isFocused ? .black : .primary)
                     .lineLimit(1)
 
                 Text(channel.normalizedGroupTitle)
                     .font(tvValue(.body, ios: .caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isFocused ? Color.black.opacity(0.7) : .secondary)
                     .lineLimit(1)
             }
 
@@ -173,6 +184,7 @@ private struct ChannelRow: View {
             }
         }
         .padding(.vertical, tvValue(8, ios: 0))
+        .foregroundStyle(isFocused ? .black : .primary)
         .contentShape(Rectangle())
     }
 
@@ -184,5 +196,3 @@ private struct ChannelRow: View {
         #endif
     }
 }
-
-

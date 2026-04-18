@@ -11,5 +11,8 @@ public protocol PlayerEngine: AnyObject {
     var currentChannel: Channel? { get }
 
     func play(channel: Channel)
+    func play()
+    func pause()
+    func togglePlayback()
     func stop()
 }

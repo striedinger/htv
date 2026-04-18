@@ -67,7 +67,18 @@ public actor JSONPlaylistCacheStore: PlaylistCacheStoring {
 
 public enum PlaylistCacheFile {
     public static func defaultURL(fileManager: FileManager = .default) -> URL {
-        let baseURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        let baseURL = (try? fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        ))
+            ?? (try? fileManager.url(
+                for: .cachesDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            ))
             ?? fileManager.temporaryDirectory
 
         return baseURL

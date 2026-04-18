@@ -20,10 +20,10 @@
 /* Begin PBXFileReference section */
 		085148FE030072CCD81AA279 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		36F557690DEA96B596A6B64D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		774137DAC9937A7E0DEA66B4 /* HTVtvOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HTVtvOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		774137DAC9937A7E0DEA66B4 /* HTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTViOSApp.swift; sourceTree = "<group>"; };
-		9C14E154610E8BC3B812E301 /* HTViOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HTViOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9C14E154610E8BC3B812E301 /* HTViOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; name = HTViOS.app; path = HTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7488ED0BEAC70AA6F142842 /* htv */ = {isa = PBXFileReference; lastKnownFileType = folder; name = htv; path = .; sourceTree = SOURCE_ROOT; };
 		ED5E989046FC8946409E9B12 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTVtvOSApp.swift; sourceTree = "<group>"; };
@@ -101,7 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				9C14E154610E8BC3B812E301 /* HTViOS.app */,
-				774137DAC9937A7E0DEA66B4 /* HTVtvOS.app */,
+				774137DAC9937A7E0DEA66B4 /* HTV.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -135,7 +135,7 @@
 				44EAC4A1D44000BE0DA0EB4A /* HTVCore */,
 			);
 			productName = HTVtvOS;
-			productReference = 774137DAC9937A7E0DEA66B4 /* HTVtvOS.app */;
+			productReference = 774137DAC9937A7E0DEA66B4 /* HTV.app */;
 			productType = "com.apple.product-type.application";
 		};
 		FB98C5813755573FF0827302 /* HTViOS */ = {
@@ -167,8 +167,6 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
-				TargetAttributes = {
-				};
 			};
 			buildConfigurationList = 7501A18836D655850EAFD733 /* Build configuration list for PBXProject "HTV" */;
 			developmentRegion = en;
@@ -304,6 +302,7 @@
 				INFOPLIST_FILE = AppleApp/Sources/iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HTV;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "HTV uses the local network to play streams from playlist sources on your network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
@@ -323,10 +322,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				DEVELOPMENT_TEAM = WN8NCHXBUC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AppleApp/Sources/tvOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HTV;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "HTV uses the local network to play streams from playlist sources on your network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
@@ -346,10 +347,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				DEVELOPMENT_TEAM = WN8NCHXBUC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AppleApp/Sources/tvOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HTV;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "HTV uses the local network to play streams from playlist sources on your network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
@@ -429,6 +432,7 @@
 				INFOPLIST_FILE = AppleApp/Sources/iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HTV;
 				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "HTV uses the local network to play streams from playlist sources on your network.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;

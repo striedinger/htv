@@ -23,5 +23,7 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>HTV uses the local network to play streams from playlist sources on your network.</string>
 </dict>
 </plist>

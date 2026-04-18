@@ -135,11 +135,26 @@ private final class StubPlayerEngine: PlayerEngine {
     let kind: PlayerEngineKind = .avPlayer
     private(set) var currentChannel: Channel?
     private(set) var playCount = 0
+    private(set) var resumeCount = 0
+    private(set) var pauseCount = 0
+    private(set) var toggleCount = 0
     private(set) var stopCount = 0
 
     func play(channel: Channel) {
         currentChannel = channel
         playCount += 1
+    }
+
+    func play() {
+        resumeCount += 1
+    }
+
+    func pause() {
+        pauseCount += 1
+    }
+
+    func togglePlayback() {
+        toggleCount += 1
     }
 
     func stop() {

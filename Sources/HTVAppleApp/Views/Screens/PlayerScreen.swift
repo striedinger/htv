@@ -3,6 +3,8 @@ import SwiftUI
 import HTVCore
 
 #if os(tvOS)
+import GameController
+
 public struct TVPlayerPresenter: UIViewControllerRepresentable {
     @Bindable var playerViewModel: PlayerViewModel
 
@@ -10,6 +12,8 @@ public struct TVPlayerPresenter: UIViewControllerRepresentable {
         let vc = AutoShowControlsPlayerVC()
         vc.player = playerViewModel.avPlayerEngine?.player
         vc.showsPlaybackControls = true
+        vc.setupErrorOverlay()
+        vc.onTogglePlayback = { [weak vm = playerViewModel] in vm?.togglePlayback() }
         vc.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
         vc.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
         return vc
@@ -25,6 +29,7 @@ public struct TVPlayerPresenter: UIViewControllerRepresentable {
             vc.flashControls()
         }
         coordinator.lastChannelID = currentID
+        vc.showError(playerViewModel.errorMessage)
     }
 
     public final class TVCoordinator {
@@ -33,16 +38,29 @@ public struct TVPlayerPresenter: UIViewControllerRepresentable {
 }
 
 public final class AutoShowControlsPlayerVC: AVPlayerViewController {
+    var onTogglePlayback: (() -> Void)?
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
     private var gesturesAdded = false
+    private var errorLabel: UILabel?
+    private var errorPill: UIView?
+    private var errorDismissTask: Task<Void, Never>?
+    private var remoteInput: TVRemoteInput?
 
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        showsPlaybackControls = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            self?.showsPlaybackControls = true
+        showsPlaybackControls = true
+        if remoteInput == nil {
+            remoteInput = TVRemoteInput(
+                onTogglePlayback: { [weak self] in
+                    self?.onTogglePlayback?()
+                    self?.flashControls()
+                },
+                onDebug: { [weak self] message in
+                    self?.showError(message)
+                }
+            )
         }
 
         guard !gesturesAdded else { return }
@@ -50,10 +68,12 @@ public final class AutoShowControlsPlayerVC: AVPlayerViewController {
 
         let swipeUp = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
         swipeUp.direction = .up
+        swipeUp.cancelsTouchesInView = false
         view.addGestureRecognizer(swipeUp)
 
         let swipeDown = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
         swipeDown.direction = .down
+        swipeDown.cancelsTouchesInView = false
         view.addGestureRecognizer(swipeDown)
     }
 
@@ -66,9 +86,122 @@ public final class AutoShowControlsPlayerVC: AVPlayerViewController {
     }
 
     func flashControls() {
-        showsPlaybackControls = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            self?.showsPlaybackControls = true
+        showsPlaybackControls = true
+    }
+
+    func setupErrorOverlay() {
+        guard errorPill == nil,
+              let overlay = contentOverlayView else { return }
+
+        let pill = UIView()
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        pill.backgroundColor = UIColor(white: 0, alpha: 0.78)
+        pill.layer.cornerRadius = 22
+        pill.alpha = 0
+        overlay.addSubview(pill)
+
+        let icon = UIImageView(image: UIImage(systemName: "exclamationmark.triangle.fill"))
+        icon.tintColor = .systemYellow
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        pill.addSubview(icon)
+
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .headline)
+        label.textColor = .white
+        label.numberOfLines = 3
+        label.translatesAutoresizingMaskIntoConstraints = false
+        pill.addSubview(label)
+
+        NSLayoutConstraint.activate([
+            pill.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            pill.topAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 28),
+            pill.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: 60),
+            pill.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -60),
+
+            icon.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 18),
+            icon.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 24),
+            icon.heightAnchor.constraint(equalToConstant: 24),
+
+            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 12),
+            label.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -18),
+            label.topAnchor.constraint(equalTo: pill.topAnchor, constant: 14),
+            label.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -14),
+        ])
+
+        errorLabel = label
+        errorPill = pill
+    }
+
+    func showError(_ message: String?) {
+        setupErrorOverlay()
+        errorDismissTask?.cancel()
+        if let message {
+            errorLabel?.text = message
+            errorPill?.transform = CGAffineTransform(translationX: 0, y: -100)
+            errorPill?.alpha = 1
+            UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0.4) { [weak self] in
+                self?.errorPill?.transform = .identity
+            }
+            errorDismissTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+                UIView.animate(withDuration: 0.25) {
+                    self?.errorPill?.transform = CGAffineTransform(translationX: 0, y: -100)
+                    self?.errorPill?.alpha = 0
+                }
+            }
+        } else {
+            UIView.animate(withDuration: 0.2) { [weak self] in
+                self?.errorPill?.transform = CGAffineTransform(translationX: 0, y: -100)
+                self?.errorPill?.alpha = 0
+            }
+        }
+    }
+
+    deinit {
+        errorDismissTask?.cancel()
+    }
+}
+
+@MainActor
+private final class TVRemoteInput {
+    private let onTogglePlayback: () -> Void
+    private let onDebug: (String) -> Void
+
+    init(onTogglePlayback: @escaping () -> Void, onDebug: @escaping (String) -> Void) {
+        self.onTogglePlayback = onTogglePlayback
+        self.onDebug = onDebug
+        configureControllers(GCController.controllers())
+    }
+
+    private func configureControllers(_ controllers: [GCController]) {
+        for controller in controllers {
+            configureController(controller)
+        }
+    }
+
+    private func configureController(_ controller: GCController) {
+        if let microGamepad = controller.microGamepad {
+            microGamepad.reportsAbsoluteDpadValues = true
+            microGamepad.buttonX.valueChangedHandler = { [weak self] _, _, pressed in
+                guard pressed else { return }
+                Task { @MainActor in
+                    self?.onDebug("Remote hardware: buttonX")
+                    self?.onTogglePlayback()
+                }
+            }
+        }
+
+        if let extendedGamepad = controller.extendedGamepad {
+            extendedGamepad.buttonX.valueChangedHandler = { [weak self] _, _, pressed in
+                guard pressed else { return }
+                Task { @MainActor in
+                    self?.onDebug("Remote hardware: extended buttonX")
+                    self?.onTogglePlayback()
+                }
+            }
         }
     }
 }
