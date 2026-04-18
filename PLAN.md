@@ -1,41 +1,93 @@
 # IPTV App Development Plan
 
 ## Overview
-Build a simple, performant IPTV player app that loads M3U playlists from external sources (URLs or pasted content). Focus on:
-- **Menus and navigation**: Grouped channels by category (group-title), searchable grid of titles with logos.
-- **Playback**: High-quality HLS streaming using native players.
-- **Platforms**: Primary: iOS and tvOS (Apple TV). Secondary: Web (easy to use via browser/PWA).
-- **Key principles**: Extremely simple UX (minimal taps, auto-load last playlist), maximum performance (native code, lazy loading, hardware decoding).
+Build a tvOS-first, performant IPTV player app that loads M3U playlists from external sources (URLs or pasted content). Focus on:
+- **Menus and navigation**: Grouped channels by category (`group-title`), searchable grid of titles with logos.
+- **Playback**: High-quality HLS playback with Apple TV as the primary experience.
+- **Platforms**: Primary: tvOS, shared iOS app. Secondary: Web companion for easy browser access.
+- **Key principles**: Extremely simple UX, single dark theme, resilient behavior when refresh fails, and maximum performance.
 
-Target users who get playlists elsewhere (e.g., from providers, iptv-org, etc.) and want a clean player without bloat.
+We do **not** need offline downloads or full offline playback. We **do** want the app to fail softly: if a playlist has already been loaded successfully, the user should still be able to browse that last successful catalog even when the source is temporarily unavailable.
+
+Target users who get playlists elsewhere and want a clean player without bloat.
+
+## Product Priorities
+1. **Apple TV first** — the tvOS experience drives the architecture and UI decisions.
+2. **Very performant** — fast startup, smooth focus/navigation, and stable video playback.
+3. **Extremely simple** — one polished dark theme, minimal settings, and easy playlist entry.
+4. **Open source where it adds value** — playlist parsing, image loading, and web playback should lean on strong open-source libraries.
+5. **Web support without compromising tvOS** — browser use should be easy, but not at the cost of Apple TV quality.
+
 
 ## Tech Stack Recommendation
 
-### Primary: Native Swift + SwiftUI (iOS + tvOS)
+### Recommended Architecture: Shared app shell with native Apple playback and a lightweight web client
+
+The best balance of **multi-platform + performance** is:
+- **Apple app**: Native Swift + SwiftUI for **tvOS and iOS** in one Xcode project.
+- **Web app**: Separate React/Next.js client that mirrors the same product model and UX.
+- **Shared contract**: Keep models, playlist behavior, filtering rules, and UI patterns aligned across both apps.
+
+This is the most practical way to be multi-platform **without weakening Apple TV performance**.
+
+### Why not a single codebase for everything?
+A single React Native / ReNative / Flutter style codebase is possible, but for your priorities it is the wrong default:
+- **tvOS is the primary platform**, and native Apple frameworks still give the best focus handling, playback integration, remote behavior, and polish.
+- Video playback performance can still be good in cross-platform stacks, but the UI and platform integration layer gets more complex.
+- A browser target usually needs a different playback implementation anyway.
+- Simplicity matters more than maximum code sharing here.
+
+So the recommendation is **shared Apple codebase + separate web client**, not a universal UI framework.
+
+### Apple App: Native Swift + SwiftUI (tvOS + iOS)
 - **Why?**
-  - **Performance**: Best possible. Uses AVPlayer/AVKit for hardware-accelerated HLS playback, zero overhead. SwiftUI is efficient with lazy containers.
-  - **Simplicity**: SwiftUI's declarative syntax makes UI code short and readable. Focus engine on tvOS is native.
-  - **Apple integration**: Perfect Siri Remote, AirPlay, Picture-in-Picture, background audio, metadata for Now Playing.
-  - **M3U support**: M3UKit library works great on both platforms.
-  - **Shared codebase**: 95%+ code shared between iOS and tvOS targets in one Xcode project.
+  - **Best Apple TV experience**: native focus engine, remote interactions, overlays, navigation, and system media integration.
+  - **Very high performance**: hardware-accelerated playback, lightweight SwiftUI UI, and strong lazy-loading support.
+  - **Simple maintenance**: one Apple project, one UI system, shared code between tvOS and iOS.
+  - **Open-source friendly**: use focused open-source libraries where they help, while relying on Apple’s best-in-class media stack.
 
-- **Core Libraries**:
-  - `M3UKit` (https://github.com/omaralbeik/M3UKit) - Parse M3U, extract tvg-id, tvg-name, tvg-logo, group-title, etc. Classifies live/series/movie.
-  - `AVKit` / `AVFoundation` - Native player.
-  - Optional: `Kingfisher` for fast image caching of logos (or just SwiftUI AsyncImage for simplicity).
-  - `SwiftData` or `UserDefaults` for persistence.
+- **Recommended Core Libraries**:
+  - `M3UKit` — parse M3U playlists and extract metadata like names, logos, groups, and IDs.
+  - `Kingfisher` — image caching for channel logos.
+  - `AVKit` / `AVFoundation` — default playback engine for HLS and standard Apple-compatible streams.
+  - Optional fallback: `KSPlayer` if you decide you need broader stream compatibility beyond AVPlayer.
 
-- **Minimum versions**: iOS 17+, tvOS 17+ (for modern SwiftUI, Observation framework).
+- **Playback recommendation**:
+  - **Default**: start with `AVPlayer` / `AVPlayerViewController`.
+  - **Optional advanced path**: integrate `KSPlayer` later if real-world playlists expose formats or edge cases AVPlayer struggles with.
+
+This keeps the MVP clean and performant while leaving room for a stronger open-source player if needed.
+
+### Open Source Video Player Recommendation
+If you want to lean heavily into open source for playback, the strongest candidate is:
+- `KSPlayer` — open source, supports iOS/tvOS, SwiftUI integration, HLS and broader media compatibility.
+
+Important tradeoff:
+- `KSPlayer` includes FFmpeg-based capabilities and is powerful, but it adds complexity and licensing considerations depending on how you use it.
+- `AVPlayer` is still the safest default for Apple TV playback quality and system behavior.
+
+**Recommended strategy**:
+1. Use `AVPlayer` first.
+2. Abstract playback behind a `PlayerEngine` interface.
+3. Add `KSPlayer` later as an alternate engine only if needed.
+
+That gives you open-source flexibility without prematurely making the app heavier.
 
 ### Web Version
-- **Separate implementation**: Next.js (React) + TypeScript + Tailwind CSS + hls.js (or video.js).
-  - Why separate? Keeps Apple app ultra-performant and simple. Web stack is also simple and fast for this use case.
-  - **Why not single codebase?** React Native + tvOS fork + web is possible but adds complexity/setup overhead, slightly lower video performance, and more maintenance. For "extremely simple", native wins for primary platforms.
-  - Web app can mirror the same UX: sidebar groups, channel grid with images, HLS player.
-  - Deploy as PWA for "app-like" feel on mobile browsers too.
-  - Alternative if wanting unified later: ReNative or React Native, but start separate.
+- **Stack**: Next.js + TypeScript + Tailwind CSS + `hls.js`.
+- **Why this stack?**
+  - Fast and simple.
+  - Excellent browser support for HLS via `hls.js`.
+  - Easy to ship as a PWA.
+  - Easy to keep visually aligned with the tvOS/iOS product.
 
-**Rationale for dual-stack**: Prioritizes performance/simplicity on Apple devices (where video quality matters most for TV viewing). Web is "easy to use" via any browser. Total dev effort is low because both are straightforward stacks.
+### Multi-Platform Strategy Summary
+- **tvOS + iOS**: one native SwiftUI project.
+- **Web**: one lightweight React app.
+- **Shared behavior**: same product decisions, same playlist semantics, similar navigation model.
+- **Shared performance principle**: use the best native playback solution on each platform instead of forcing a single video abstraction everywhere.
+
+This is the best way to stay multi-platform while keeping Apple TV first-class.
 
 ## App Architecture (Swift Version)
 
@@ -45,7 +97,11 @@ Target users who get playlists elsewhere (e.g., from providers, iptv-org, etc.) 
   - `PlaylistParser` wrapper around M3UKit.
   - Models: `Channel` (id, name, url, logoURL?, group, etc.), `Playlist`.
   - Fetch: `URLSession` to load remote M3U, or paste text.
-- **State Management**: Use `@Observable` classes (modern Swift 5.9+/6). Simple ViewModels for Playlist, Player.
+- **State Management**: Use `@Observable` classes (modern Swift 5.9+/6). Simple ViewModels for Playlist, Player, and cached playlist state.
+- **Resilience / Soft Offline Behavior**:
+  - Persist the last successfully parsed playlist locally.
+  - If refresh fails, keep showing the last known channel catalog with a clear “source unavailable” message instead of a hard error screen.
+  - Treat this as cache/fallback behavior, not true offline mode.
 - **UI Layer**:
   - Root: `ContentView` with `NavigationSplitView` (sidebar + main grid). On tvOS, adapts well to focus.
   - Sidebar: List of groups (All, Favorites, then dynamic groups from playlist). Simple, tappable.
@@ -91,17 +147,18 @@ tvOS target shares Views/ and most logic; minor diffs for layout (e.g., larger f
 1. **Load Playlist**: Text field or URL paste on first launch / settings. Supports remote HTTP M3U. Auto-load last used on launch.
 2. **Browse**: Grouped by `group-title` (or "Ungrouped"). Grid view with channel name + logo (if present in playlist).
 3. **Search**: Instant filter across all channels.
-4. **Play**: Tap channel → full screen native player. Supports HLS (most IPTV), basic controls, AirPlay.
+4. **Play**: Tap channel → full screen player. On Apple platforms use native playback first; keep the playback layer abstract so an open-source engine can be added later if needed.
 5. **Favorites**: Heart icon on cards, separate group. Persisted.
 6. **Simple Settings**: Change playlist URL, refresh, view stats (# channels).
-7. **Resume/History**: Auto-remember last played channel? Optional for MVP.
+7. **Cached Last Catalog**: If the source becomes unavailable, continue showing the last successful playlist load.
+8. **Single Dark Theme**: No theming system.
 
 **Out of Scope for MVP** (to keep simple):
 - Multiple playlists management (add later).
 - EPG (program guide) - complex, requires extra data.
-- Recording, casting beyond AirPlay, subtitles advanced, DRM.
+- Recording, full offline downloads, advanced subtitles, DRM.
 - Xtream Codes API (M3U is sufficient; can add later).
-- Theming/customization.
+- Theming/customization beyond the single built-in dark theme.
 
 **Nice-to-Haves Later**:
 - Series/Movies grouping if playlist classifies them.
@@ -118,10 +175,10 @@ tvOS target shares Views/ and most logic; minor diffs for layout (e.g., larger f
 6. Top bar: Playlist name or "IPTV", refresh button, settings gear.
 
 **Design Principles**:
-- Dark theme by default (media apps).
+- Single dark theme only.
 - Large touch targets for tvOS remote.
 - No clutter: Focus on content.
-- Fast: <1s to load typical 100-1000 channel playlist.
+- Fast loading and smooth navigation even for larger playlists.
 
 ## Web Version Plan (Secondary)
 - **Stack**: Next.js 15 (App Router), TypeScript, Tailwind, hls.js, lucide-react icons.
@@ -133,66 +190,64 @@ tvOS target shares Views/ and most logic; minor diffs for layout (e.g., larger f
 
 ## Implementation Roadmap (Step-by-Step)
 
-### Phase 1: Setup & Core (1-2 days)
-1. Create Xcode project: "IPTVApp" with iOS + tvOS targets. Enable SwiftUI, SwiftData if used.
-2. Add SPM dependencies: M3UKit, (Kingfisher optional).
-3. Define models: Channel, Playlist.
-4. Implement `PlaylistLoader`: Fetch URL, parse with M3UKit, handle errors.
-5. Basic UI: NavigationSplitView with hardcoded groups + sample channels. Test on simulator.
+### Phase 1: Setup & Core
+1. Create Xcode project: `IPTVApp` with iOS + tvOS targets.
+2. Add dependencies: `M3UKit`, `Kingfisher`.
+3. Define models: `Channel`, `Playlist`, `PlaylistCache`.
+4. Implement `PlaylistLoader`: fetch URL, parse with M3UKit, cache the last successful result.
+5. Build a tvOS-first shell with `NavigationSplitView` and sample channel data.
 
-### Phase 2: Playlist Loading & Browsing (2-3 days)
-6. Integrate real parser. Support URL input in Settings sheet.
-7. Implement ChannelGridView with LazyVGrid, AsyncImage for logos, search .searchable.
-8. Group channels by group-title. Add "All" and "Favorites".
-9. Persistence: Save playlist URL + favorites in @AppStorage or UserDefaults.
-10. Test with real public M3U (e.g., from iptv-org.github.io).
+### Phase 2: Playlist Loading & Browsing
+6. Add playlist URL entry and refresh flow.
+7. Implement channel grid with logos, search, grouping, and favorites.
+8. Persist playlist URL, favorites, and last successful catalog.
+9. Add soft-failure states: if refresh fails, show cached data with an inline warning.
+10. Test with real public M3U sources.
 
-### Phase 3: Playback (1-2 days)
-11. Create PlayerView: Use VideoPlayer(player:) for iOS simplicity; wrap AVPlayerViewController for tvOS (better UX).
-12. Handle play/pause, show channel name overlay.
-13. Add basic buffering indicator if needed.
-14. Wire from grid tap. Test live HLS streams.
+### Phase 3: Playback
+11. Create a `PlayerEngine` abstraction.
+12. Implement Apple playback with `AVPlayer` / `AVPlayerViewController`.
+13. Wire channel selection into playback.
+14. Validate real HLS streams and basic playback controls.
+15. Decide whether any real playlist requires a secondary engine such as `KSPlayer`.
 
-### Phase 4: Polish & tvOS Specific (1 day)
-15. Favorites toggle, persisted.
-16. tvOS: Ensure focusable cards, appropriate sizes, remote menu actions.
-17. Error states, loading spinners.
-18. Launch screen, icons (simple).
-19. Build and test on real devices if possible.
+### Phase 4: tvOS Polish
+16. Tune focus behavior, card sizing, and remote actions for Apple TV.
+17. Improve loading, refresh, and error messaging.
+18. Finalize the single dark theme UI.
+19. Test on real Apple TV hardware.
 
-### Phase 5: Web Version (Parallel or after, 2-3 days)
-20. Init Next.js project.
-21. Implement M3U fetch/parse (use `m3u8-parser` or simple JS).
-22. Replicate UI with React components.
-23. Integrate hls.js player.
-24. Deploy and test.
+### Phase 5: Web Version
+20. Initialize Next.js app.
+21. Implement matching playlist parsing and grouping behavior.
+22. Build browser UI that mirrors the Apple app structure.
+23. Integrate `hls.js` playback.
+24. Persist local browser state for playlist URL, favorites, and cached last catalog.
 
-### Phase 6: Extras & Release
-25. Add refresh, stats.
-26. App Store prep? (Note: IPTV apps sometimes rejected if promoting paid illegal; keep neutral, user-supplied playlists).
-27. GitHub repo, README with screenshots.
-28. Optional: Add support for more metadata.
-
-**Total MVP Estimate**: 5-7 days for functional Apple app, +3 for web.
+### Phase 6: Release Preparation
+25. Add refresh controls and basic stats.
+26. Prepare app metadata and positioning around user-supplied playlists only.
+27. Add screenshots and setup documentation.
+28. Evaluate whether a second playback engine is truly needed.
 
 ## Potential Challenges & Solutions
-- **Large Playlists (10k+ channels)**: M3UKit handles it; use pagination or virtual lists if slow. Group filtering helps.
-- **tvOS Focus/Navigation**: SwiftUI handles most; test with simulator. Use `.focusable()`.
-- **Logo Images Fail/Broken**: Use placeholder (channel initial or generic TV icon). Kingfisher has retry.
-- **HLS Variations**: Some streams need headers/cookies? AVPlayer handles most; for advanced, consider KSPlayer lib later.
-- **Parsing Edge Cases**: Different #EXT tags. M3UKit is robust; add fallback regex if needed.
-- **Web Performance**: hls.js is good, but test low-latency. Use adaptive.
-- **Code Sharing**: For web/Apple, no direct, but models can be documented for parity.
-- **App Review**: Document "loads user-provided playlists only".
+- **Large Playlists (10k+ channels)**: M3UKit can handle large inputs; keep the UI lazy, group aggressively, and avoid rendering too many cards at once.
+- **tvOS Focus/Navigation**: Native SwiftUI on tvOS is still the best fit here; test early on real Apple TV hardware.
+- **Logo Images Fail/Broken**: Use placeholders and cache aggressively with Kingfisher.
+- **Playlist Source Unavailable**: Keep the last successful catalog available and show a non-blocking warning.
+- **HLS Variations**: Start with AVPlayer. If real-world sources expose compatibility gaps, add KSPlayer behind the playback abstraction.
+- **Parsing Edge Cases**: M3UKit covers most needs; add a small normalization layer if provider metadata is inconsistent.
+- **Web Performance**: Use hls.js and keep the browser UI simple.
+- **Code Sharing Pressure**: Resist forcing a single UI codebase; share behavior and product rules instead.
+- **App Review**: Clearly position the app as a user-supplied playlist player.
 
 ## Future Extensibility
 - Multi-playlist support with SwiftData.
 - EPG integration (add XMLTV parser).
 - Xtream Codes login flow.
-- Custom player with KSPlayer for more formats/subtitles.
-- macOS target (easy add).
-- Share extension for importing .m3u files.
-- Theming or light mode.
+- Optional KSPlayer integration for broader stream compatibility.
+- macOS target.
+- Share extension for importing `.m3u` files.
 
 ## References & Inspiration
 - M3UKit docs/examples.
@@ -200,6 +255,42 @@ tvOS target shares Views/ and most logic; minor diffs for layout (e.g., larger f
 - Open source: Look at https://github.com/asolanki-in/ProFlix (SwiftUI starter), https://github.com/qvcloud/QvPlayer (tvOS focused), https://github.com/yattee/yattee (high-quality SwiftUI player patterns).
 - HLS testing: Use Apple's sample streams or public IPTV lists.
 - Web: hls.js GitHub examples.
+
+## Progress Tracker
+
+### Phase 1: Setup & Core
+- [x] Xcode project with iOS + tvOS targets (project.yml + xcodegen)
+- [x] Swift package with `M3UKit` and `Kingfisher`
+- [x] Models: `Channel`, `Playlist`, `PlaylistCache`, `PlaylistPreferences`
+- [x] `RemotePlaylistLoader` (demo / remote URL / pasted text)
+- [x] tvOS-first shell with `NavigationSplitView` and sample data
+
+### Phase 2: Playlist Loading & Browsing
+- [x] Playlist URL entry and refresh flow
+- [x] Channel grid with logos, grouping, favorites
+- [x] Persistence via `UserDefaults` (preferences) + JSON file (catalog cache)
+- [x] Soft-failure: keep cached catalog + inline warning when refresh fails
+- [x] Verified against real public M3U sources (see `PlaylistStoreTests`)
+
+### Phase 3: Playback
+- [x] `PlayerEngine` abstraction
+- [x] `AVPlayerEngine` + `PlayerViewModel` + `PlayerScreen`
+- [x] Wire channel selection into playback
+- [x] Basic HLS validation via public streams
+- [ ] Decide if a secondary engine (e.g. `KSPlayer`) is required
+
+### Phase 4: tvOS Polish
+- [x] Single dark theme applied across iOS + tvOS
+- [x] Focus-friendly card layout and sidebar
+- [x] tvOS search field (in addition to iOS `.searchable`)
+- [x] Clear cache action + channel/group stats in toolbar
+- [ ] Real Apple TV hardware testing
+
+### Phase 5: Web Version
+- [ ] Not started
+
+### Phase 6: Release Preparation
+- [ ] Not started
 
 ## Next Steps for You
 1. Review this plan. Any changes (e.g., prefer single RN codebase despite tradeoffs)?

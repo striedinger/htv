@@ -1,29 +1,106 @@
-# IPTV App
+# HTV
 
-A simple, high-performance IPTV player for loading and playing M3U playlists from external sources. Built with a focus on ease of use, clean UI, and native performance on Apple platforms.
+A native IPTV player for iOS and tvOS. Load M3U playlists or Xtream Codes credentials, browse channels by group, and watch with full-screen playback — including TikTok-style vertical swiping between channels on iOS.
 
-## Features (MVP)
-- Load any M3U playlist via URL or paste.
-- Browse channels grouped by category, with titles and logos.
-- Search and filter instantly.
-- Play HLS streams with native player (iOS/tvOS) or hls.js (web).
-- Favorites support.
-- Auto-load last playlist.
+## Features
 
-See [PLAN.md](./PLAN.md) for full development plan, architecture, and roadmap.
+- **Multiple playlist sources** — M3U URL, Xtream Codes login, or built-in demo streams
+- **Channel browsing** — grouped by category with search, filtering, and channel count badges
+- **Favorites** — persisted across launches, with swipe actions (iOS) or context menu (tvOS)
+- **TikTok-style channel switching** — swipe vertically on iOS to slide between channels with a visual transition
+- **Native playback** — AVPlayerViewController with full system controls, PiP support (iOS), and Siri Remote support (tvOS)
+- **Keyboard navigation** — full keyboard support on iOS: arrow keys, Escape to close, Cmd+N to add playlist, Cmd+R to refresh
+- **Offline resilience** — cached playlists and logos load instantly; the app keeps working when the source is unavailable
+- **Dark mode** — always-on dark theme on both platforms
 
-## Tech Stack
-- **Apple (iOS + tvOS)**: Swift + SwiftUI + AVPlayer + M3UKit
-- **Web**: Next.js + TypeScript + Tailwind + hls.js
+## Requirements
 
-## Getting Started (Planned)
-1. Clone the repo.
-2. Open `IPTVApp.xcodeproj` in Xcode.
-3. Build and run on simulator or device.
-4. Enter a public M3U URL (e.g., from https://iptv-org.github.io/).
+- **Xcode 26** (Swift 6.2 toolchain)
+- macOS 26 or later
+- iOS 26.0 / tvOS 26.0 deployment targets
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (only if regenerating the Xcode project)
 
-## Contributing
-This is a personal project. Follow the plan in PLAN.md.
+## Getting Started
+
+```bash
+git clone https://github.com/striedinger/htv.git
+cd htv
+open HTV.xcodeproj
+```
+
+Select a scheme and destination, then **Cmd+R**:
+
+| Scheme | Destination |
+|---------|-------------|
+| **HTViOS** | iPhone or iPad simulator |
+| **HTVtvOS** | Apple TV simulator |
+
+Dependencies (`M3UKit`, `Kingfisher`) resolve automatically via SPM on first build.
+
+## Usage
+
+1. Launch the app — a demo playlist with sample HLS streams loads by default.
+2. Tap **Add Playlist** to add your own M3U URL, Xtream Codes login, or another demo playlist.
+3. Select a group from the sidebar, then tap a channel to play.
+4. On iOS, swipe up/down during playback to switch channels. On tvOS, use the Siri Remote swipe gestures.
+
+**Example public playlists** ([iptv-org](https://github.com/iptv-org/iptv)):
+```
+https://iptv-org.github.io/iptv/countries/us.m3u
+https://iptv-org.github.io/iptv/countries/ca.m3u
+```
+
+## Keyboard Shortcuts (iOS)
+
+| Key | Action |
+|-----|--------|
+| **Cmd+N** | Add new playlist |
+| **Cmd+R** | Refresh current playlist |
+| **Cmd+F** | Focus search field |
+| **Up/Down** | Previous/next channel (during playback) |
+| **L** | Jump to live edge (during playback) |
+| **Escape** | Close player |
+
+## Running Tests
+
+```bash
+swift build --build-tests
+```
+
+Tests cover `PlaylistStore` (add, remove, cache restore, clear) and `PlayerViewModel` (channel navigation, next/previous, stop, position tracking). Note: `swift test` requires a macOS 26 runtime to execute.
+
+## Project Structure
+
+```
+htv/
+├── AppleApp/Sources/
+│   ├── iOS/                    # iOS app entry point + assets
+│   └── tvOS/                   # tvOS app entry point + assets
+├── Sources/
+│   ├── HTVCore/                # Platform-agnostic models, services, protocols
+│   │   ├── Models/             # Channel, Playlist, PlaylistCache, Preferences
+│   │   ├── Services/           # PlaylistStore, PlayerEngine, loaders, storage
+│   │   └── Support/            # Sample data
+│   └── HTVAppleApp/            # Shared SwiftUI layer (iOS + tvOS)
+│       ├── App/                # Theme utilities
+│       ├── Platform/           # AVPlayerEngine
+│       ├── ViewModels/         # PlayerViewModel
+│       └── Views/
+│           ├── Components/     # PlaylistSettingsView, SidebarSectionView, ChannelArtworkView
+│           └── Screens/        # HTVRootView, ChannelListView, PlayerScreen, EmptyStateView
+├── Tests/HTVCoreTests/         # Swift Testing suite
+├── Package.swift               # SPM manifest
+├── project.yml                 # XcodeGen spec
+└── HTV.xcodeproj/              # Generated Xcode project
+```
+
+## Regenerating the Xcode Project
+
+```bash
+brew install xcodegen   # one-time
+xcodegen generate
+```
 
 ## License
-MIT (or your choice)
+
+MIT

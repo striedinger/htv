@@ -1,0 +1,78 @@
+name: HTV
+options:
+  deploymentTarget:
+    iOS: "26.0"
+    tvOS: "26.0"
+  createIntermediateGroups: true
+packages:
+  LocalPackage:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: 6.0
+targets:
+  HTViOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: AppleApp/Sources/iOS
+      - path: AppleApp/Sources/iOS/Assets.xcassets
+    dependencies:
+      - package: LocalPackage
+        product: HTVAppleShared
+      - package: LocalPackage
+        product: HTVCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hstriedinger.htv.ios
+        PRODUCT_NAME: HTV
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: HTV
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: true
+    info:
+      path: AppleApp/Sources/iOS/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+  HTVtvOS:
+    type: application
+    platform: tvOS
+    sources:
+      - path: AppleApp/Sources/tvOS
+      - path: AppleApp/Sources/tvOS/Assets.xcassets
+    dependencies:
+      - package: LocalPackage
+        product: HTVAppleShared
+      - package: LocalPackage
+        product: HTVCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hstriedinger.htv.tvos
+        PRODUCT_NAME: HTV
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: HTV
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: true
+    info:
+      path: AppleApp/Sources/tvOS/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+schemes:
+  HTViOS:
+    build:
+      targets:
+        HTViOS: all
+    run:
+      config: Debug
+  HTVtvOS:
+    build:
+      targets:
+        HTVtvOS: all
+    run:
+      config: Debug

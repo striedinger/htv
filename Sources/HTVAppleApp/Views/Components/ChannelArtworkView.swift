@@ -1,0 +1,39 @@
+import SwiftUI
+import Kingfisher
+import HTVCore
+
+public struct ChannelArtworkView: View {
+    private let channel: Channel
+    private let size: CGFloat
+
+    public init(channel: Channel, size: CGFloat = 80) {
+        self.channel = channel
+        self.size = size
+    }
+
+    public var body: some View {
+        Group {
+            if let logoURL = channel.logoURL {
+                KFImage(logoURL)
+                    .placeholder { placeholder }
+                    .cancelOnDisappear(true)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                placeholder
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+    }
+
+    private var placeholder: some View {
+        RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+            .fill(.quaternary)
+            .overlay {
+                Text(channel.name.prefix(1))
+                    .font(.system(size: size * 0.34, weight: .semibold))
+                    .foregroundStyle(.primary)
+            }
+    }
+}

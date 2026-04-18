@@ -1,0 +1,505 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		260B0D61CF20C1B5906A47F7 /* HTVAppleShared in Frameworks */ = {isa = PBXBuildFile; productRef = 9C50F80CD65DCD95ABF3469D /* HTVAppleShared */; };
+		33F08DC5B38DC9F04CFD7D47 /* HTVAppleShared in Frameworks */ = {isa = PBXBuildFile; productRef = 42D118807E1D7C50D4D44DAF /* HTVAppleShared */; };
+		5D36C1752E31C0070D32213B /* HTVCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4F85C658C8C5497FD3374243 /* HTVCore */; };
+		6085D674F6F80AD45F71EA2B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ED5E989046FC8946409E9B12 /* Assets.xcassets */; };
+		64EFCD8A5E0C21FE6A48757B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */; };
+		A1A7F04821EA5693B24DB240 /* HTViOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */; };
+		A62D4F82B6434367CEC3BD98 /* HTVtvOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */; };
+		EDA0909195A62F7FCD2620C9 /* HTVCore in Frameworks */ = {isa = PBXBuildFile; productRef = 44EAC4A1D44000BE0DA0EB4A /* HTVCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		085148FE030072CCD81AA279 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		36F557690DEA96B596A6B64D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		774137DAC9937A7E0DEA66B4 /* HTVtvOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HTVtvOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTViOSApp.swift; sourceTree = "<group>"; };
+		9C14E154610E8BC3B812E301 /* HTViOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HTViOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C7488ED0BEAC70AA6F142842 /* htv */ = {isa = PBXFileReference; lastKnownFileType = folder; name = htv; path = .; sourceTree = SOURCE_ROOT; };
+		ED5E989046FC8946409E9B12 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTVtvOSApp.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		026A176BCDE616866040CDFB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				260B0D61CF20C1B5906A47F7 /* HTVAppleShared in Frameworks */,
+				5D36C1752E31C0070D32213B /* HTVCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DE3C8772AF013208ACD76563 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				33F08DC5B38DC9F04CFD7D47 /* HTVAppleShared in Frameworks */,
+				EDA0909195A62F7FCD2620C9 /* HTVCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		03C7A7E641C659CCFD9ECC9D = {
+			isa = PBXGroup;
+			children = (
+				292CE69AE26182FD3D2F1A6E /* AppleApp */,
+				FF70864228846E9954BEA180 /* Packages */,
+				B375D21F31A41630C3283A4D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		292CE69AE26182FD3D2F1A6E /* AppleApp */ = {
+			isa = PBXGroup;
+			children = (
+				54AB64A88479A1FB97025B5D /* Sources */,
+			);
+			path = AppleApp;
+			sourceTree = "<group>";
+		};
+		2CD795ADC689FBE852B64CB4 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */,
+				7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */,
+				36F557690DEA96B596A6B64D /* Info.plist */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		54AB64A88479A1FB97025B5D /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				2CD795ADC689FBE852B64CB4 /* iOS */,
+				6BBAA87856938C0E20E3E4B0 /* tvOS */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		6BBAA87856938C0E20E3E4B0 /* tvOS */ = {
+			isa = PBXGroup;
+			children = (
+				ED5E989046FC8946409E9B12 /* Assets.xcassets */,
+				F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */,
+				085148FE030072CCD81AA279 /* Info.plist */,
+			);
+			path = tvOS;
+			sourceTree = "<group>";
+		};
+		B375D21F31A41630C3283A4D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9C14E154610E8BC3B812E301 /* HTViOS.app */,
+				774137DAC9937A7E0DEA66B4 /* HTVtvOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FF70864228846E9954BEA180 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				C7488ED0BEAC70AA6F142842 /* htv */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		AEE4AA26CE33C80DC73B4A91 /* HTVtvOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3AA7AC5E57E1FFBC360D1D83 /* Build configuration list for PBXNativeTarget "HTVtvOS" */;
+			buildPhases = (
+				0A983C10F6D414680CD3C57C /* Sources */,
+				FD2F0A141E8229BEAF672952 /* Resources */,
+				DE3C8772AF013208ACD76563 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HTVtvOS;
+			packageProductDependencies = (
+				42D118807E1D7C50D4D44DAF /* HTVAppleShared */,
+				44EAC4A1D44000BE0DA0EB4A /* HTVCore */,
+			);
+			productName = HTVtvOS;
+			productReference = 774137DAC9937A7E0DEA66B4 /* HTVtvOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		FB98C5813755573FF0827302 /* HTViOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D1FC358F7BB54C5FA90D0D66 /* Build configuration list for PBXNativeTarget "HTViOS" */;
+			buildPhases = (
+				188BD20E20F60ED05D62EA67 /* Sources */,
+				759505BD9B41F6D82FFFB928 /* Resources */,
+				026A176BCDE616866040CDFB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HTViOS;
+			packageProductDependencies = (
+				9C50F80CD65DCD95ABF3469D /* HTVAppleShared */,
+				4F85C658C8C5497FD3374243 /* HTVCore */,
+			);
+			productName = HTViOS;
+			productReference = 9C14E154610E8BC3B812E301 /* HTViOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FD35A4D28D73CC603EFE313A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 7501A18836D655850EAFD733 /* Build configuration list for PBXProject "HTV" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 03C7A7E641C659CCFD9ECC9D;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				2CCCDD0D6C15E99A125B39C2 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B375D21F31A41630C3283A4D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				FB98C5813755573FF0827302 /* HTViOS */,
+				AEE4AA26CE33C80DC73B4A91 /* HTVtvOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		759505BD9B41F6D82FFFB928 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				64EFCD8A5E0C21FE6A48757B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FD2F0A141E8229BEAF672952 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6085D674F6F80AD45F71EA2B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0A983C10F6D414680CD3C57C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A62D4F82B6434367CEC3BD98 /* HTVtvOSApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		188BD20E20F60ED05D62EA67 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1A7F04821EA5693B24DB240 /* HTViOSApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0DEB55694203B53DF276D3DB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		2E533E549D481A3794FB2C4F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AppleApp/Sources/iOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HTV;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hstriedinger.htv.ios;
+				PRODUCT_NAME = HTV;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		59410B4875028607DE3F510F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AppleApp/Sources/tvOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HTV;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hstriedinger.htv.tvos;
+				PRODUCT_NAME = HTV;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		99A65E66EA3BACA2EB15465E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AppleApp/Sources/tvOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HTV;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hstriedinger.htv.tvos;
+				PRODUCT_NAME = HTV;
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		AC556F9BCF1B08C8AA19BF91 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		F8C0C5C63F97F094A984FA9E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AppleApp/Sources/iOS/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = HTV;
+				INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hstriedinger.htv.ios;
+				PRODUCT_NAME = HTV;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3AA7AC5E57E1FFBC360D1D83 /* Build configuration list for PBXNativeTarget "HTVtvOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59410B4875028607DE3F510F /* Debug */,
+				99A65E66EA3BACA2EB15465E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7501A18836D655850EAFD733 /* Build configuration list for PBXProject "HTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0DEB55694203B53DF276D3DB /* Debug */,
+				AC556F9BCF1B08C8AA19BF91 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D1FC358F7BB54C5FA90D0D66 /* Build configuration list for PBXNativeTarget "HTViOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F8C0C5C63F97F094A984FA9E /* Debug */,
+				2E533E549D481A3794FB2C4F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		2CCCDD0D6C15E99A125B39C2 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		42D118807E1D7C50D4D44DAF /* HTVAppleShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HTVAppleShared;
+		};
+		44EAC4A1D44000BE0DA0EB4A /* HTVCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HTVCore;
+		};
+		4F85C658C8C5497FD3374243 /* HTVCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HTVCore;
+		};
+		9C50F80CD65DCD95ABF3469D /* HTVAppleShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HTVAppleShared;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = FD35A4D28D73CC603EFE313A /* Project object */;
+}
