@@ -93,7 +93,7 @@ Always build BOTH schemes before committing. A change that compiles on iOS may f
 
 ## CI
 
-GitHub Actions workflow in `.github/workflows/ci.yml` runs on every push/PR to `master`:
+GitHub Actions workflow in `.github/workflows/ci.yml` runs on every push/PR to `main`:
 - **SwiftLint** — `swiftlint lint --strict`
 - **SwiftFormat** — `swiftformat --lint .`
 - **Build** — both iOS and tvOS schemes
