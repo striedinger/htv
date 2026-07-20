@@ -12,6 +12,8 @@
 		5D36C1752E31C0070D32213B /* HTVCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4F85C658C8C5497FD3374243 /* HTVCore */; };
 		6085D674F6F80AD45F71EA2B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ED5E989046FC8946409E9B12 /* Assets.xcassets */; };
 		64EFCD8A5E0C21FE6A48757B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */; };
+		71A2B3C4D5E6F70123456789 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 71A2B3C4D5E6F7012345678A /* PrivacyInfo.xcprivacy */; };
+		81A2B3C4D5E6F70123456789 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 81A2B3C4D5E6F7012345678A /* PrivacyInfo.xcprivacy */; };
 		A1A7F04821EA5693B24DB240 /* HTViOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */; };
 		A62D4F82B6434367CEC3BD98 /* HTVtvOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */; };
 		EDA0909195A62F7FCD2620C9 /* HTVCore in Frameworks */ = {isa = PBXBuildFile; productRef = 44EAC4A1D44000BE0DA0EB4A /* HTVCore */; };
@@ -20,10 +22,12 @@
 /* Begin PBXFileReference section */
 		085148FE030072CCD81AA279 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		36F557690DEA96B596A6B64D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		71A2B3C4D5E6F7012345678A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		774137DAC9937A7E0DEA66B4 /* HTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTViOSApp.swift; sourceTree = "<group>"; };
-		9C14E154610E8BC3B812E301 /* HTViOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; name = HTViOS.app; path = HTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		81A2B3C4D5E6F7012345678A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9C14E154610E8BC3B812E301 /* HTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7488ED0BEAC70AA6F142842 /* htv */ = {isa = PBXFileReference; lastKnownFileType = folder; name = htv; path = .; sourceTree = SOURCE_ROOT; };
 		ED5E989046FC8946409E9B12 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTVtvOSApp.swift; sourceTree = "<group>"; };
@@ -74,6 +78,7 @@
 				7B7ABDB968D1A8CC053CD983 /* Assets.xcassets */,
 				7FDAB40D0DA60A8D0F6A369D /* HTViOSApp.swift */,
 				36F557690DEA96B596A6B64D /* Info.plist */,
+				71A2B3C4D5E6F7012345678A /* PrivacyInfo.xcprivacy */,
 			);
 			path = iOS;
 			sourceTree = "<group>";
@@ -93,6 +98,7 @@
 				ED5E989046FC8946409E9B12 /* Assets.xcassets */,
 				F8B1090159577FF04D6470F7 /* HTVtvOSApp.swift */,
 				085148FE030072CCD81AA279 /* Info.plist */,
+				81A2B3C4D5E6F7012345678A /* PrivacyInfo.xcprivacy */,
 			);
 			path = tvOS;
 			sourceTree = "<group>";
@@ -100,7 +106,7 @@
 		B375D21F31A41630C3283A4D /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				9C14E154610E8BC3B812E301 /* HTViOS.app */,
+				9C14E154610E8BC3B812E301 /* HTV.app */,
 				774137DAC9937A7E0DEA66B4 /* HTV.app */,
 			);
 			name = Products;
@@ -156,7 +162,7 @@
 				4F85C658C8C5497FD3374243 /* HTVCore */,
 			);
 			productName = HTViOS;
-			productReference = 9C14E154610E8BC3B812E301 /* HTViOS.app */;
+			productReference = 9C14E154610E8BC3B812E301 /* HTV.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -166,7 +172,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 2620;
 			};
 			buildConfigurationList = 7501A18836D655850EAFD733 /* Build configuration list for PBXProject "HTV" */;
 			developmentRegion = en;
@@ -197,6 +203,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				64EFCD8A5E0C21FE6A48757B /* Assets.xcassets in Resources */,
+				71A2B3C4D5E6F70123456789 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -205,6 +212,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6085D674F6F80AD45F71EA2B /* Assets.xcassets in Resources */,
+				81A2B3C4D5E6F70123456789 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -264,9 +272,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -286,6 +296,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
@@ -298,6 +309,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = WN8NCHXBUC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AppleApp/Sources/iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HTV;
@@ -310,7 +322,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.hstriedinger.htv.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = com.striedinger.htv.ios;
 				PRODUCT_NAME = HTV;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -401,9 +413,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -416,6 +430,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
@@ -428,6 +443,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = WN8NCHXBUC;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AppleApp/Sources/iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = HTV;
@@ -440,7 +456,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.hstriedinger.htv.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = com.striedinger.htv.ios;
 				PRODUCT_NAME = HTV;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";

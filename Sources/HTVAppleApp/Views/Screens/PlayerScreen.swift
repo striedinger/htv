@@ -3,8 +3,6 @@ import SwiftUI
 import HTVCore
 
 #if os(tvOS)
-import GameController
-
 public struct TVPlayerPresenter: UIViewControllerRepresentable {
     @Bindable var playerViewModel: PlayerViewModel
 
@@ -16,6 +14,7 @@ public struct TVPlayerPresenter: UIViewControllerRepresentable {
         vc.onTogglePlayback = { [weak vm = playerViewModel] in vm?.togglePlayback() }
         vc.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
         vc.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
+        vc.updateChannelGuide(playerViewModel: playerViewModel)
         return vc
     }
 
@@ -30,6 +29,7 @@ public struct TVPlayerPresenter: UIViewControllerRepresentable {
         }
         coordinator.lastChannelID = currentID
         vc.showError(playerViewModel.errorMessage)
+        vc.updateChannelGuide(playerViewModel: playerViewModel)
     }
 
     public final class TVCoordinator {
@@ -41,48 +41,24 @@ public final class AutoShowControlsPlayerVC: AVPlayerViewController {
     var onTogglePlayback: (() -> Void)?
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
-    private var gesturesAdded = false
     private var errorLabel: UILabel?
     private var errorPill: UIView?
     private var errorDismissTask: Task<Void, Never>?
-    private var remoteInput: TVRemoteInput?
+    private var channelGuideVC: TVChannelGuideViewController?
 
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
         showsPlaybackControls = true
-        if remoteInput == nil {
-            remoteInput = TVRemoteInput(
-                onTogglePlayback: { [weak self] in
-                    self?.onTogglePlayback?()
-                    self?.flashControls()
-                },
-                onDebug: { [weak self] message in
-                    self?.showError(message)
-                }
-            )
-        }
-
-        guard !gesturesAdded else { return }
-        gesturesAdded = true
-
-        let swipeUp = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
-        swipeUp.direction = .up
-        swipeUp.cancelsTouchesInView = false
-        view.addGestureRecognizer(swipeUp)
-
-        let swipeDown = UISwipeGestureRecognizer(target: self, action: #selector(handleSwipe(_:)))
-        swipeDown.direction = .down
-        swipeDown.cancelsTouchesInView = false
-        view.addGestureRecognizer(swipeDown)
     }
 
-    @objc private func handleSwipe(_ gesture: UISwipeGestureRecognizer) {
-        switch gesture.direction {
-        case .up: onNext?()
-        case .down: onPrevious?()
-        default: break
+    func updateChannelGuide(playerViewModel: PlayerViewModel) {
+        let guide = channelGuideVC ?? TVChannelGuideViewController()
+        guide.update(playerViewModel: playerViewModel)
+        if customOverlayViewController !== guide {
+            customOverlayViewController = guide
         }
+        channelGuideVC = guide
     }
 
     func flashControls() {
@@ -165,46 +141,6 @@ public final class AutoShowControlsPlayerVC: AVPlayerViewController {
     }
 }
 
-@MainActor
-private final class TVRemoteInput {
-    private let onTogglePlayback: () -> Void
-    private let onDebug: (String) -> Void
-
-    init(onTogglePlayback: @escaping () -> Void, onDebug: @escaping (String) -> Void) {
-        self.onTogglePlayback = onTogglePlayback
-        self.onDebug = onDebug
-        configureControllers(GCController.controllers())
-    }
-
-    private func configureControllers(_ controllers: [GCController]) {
-        for controller in controllers {
-            configureController(controller)
-        }
-    }
-
-    private func configureController(_ controller: GCController) {
-        if let microGamepad = controller.microGamepad {
-            microGamepad.reportsAbsoluteDpadValues = true
-            microGamepad.buttonX.valueChangedHandler = { [weak self] _, _, pressed in
-                guard pressed else { return }
-                Task { @MainActor in
-                    self?.onDebug("Remote hardware: buttonX")
-                    self?.onTogglePlayback()
-                }
-            }
-        }
-
-        if let extendedGamepad = controller.extendedGamepad {
-            extendedGamepad.buttonX.valueChangedHandler = { [weak self] _, _, pressed in
-                guard pressed else { return }
-                Task { @MainActor in
-                    self?.onDebug("Remote hardware: extended buttonX")
-                    self?.onTogglePlayback()
-                }
-            }
-        }
-    }
-}
 #endif
 
 #if os(iOS)
@@ -213,22 +149,27 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
 
     public func makeCoordinator() -> Coordinator { Coordinator() }
 
-    public func makeUIViewController(context: Context) -> UIViewController {
-        let host = UIViewController()
+    public func makeUIViewController(context: Context) -> PlayerPresentationHostVC {
+        let host = PlayerPresentationHostVC()
+        host.onReadyToPresent = { [weak coordinator = context.coordinator] host in
+            coordinator?.presentIfNeeded(from: host)
+        }
         host.view.backgroundColor = .clear
         host.view.isUserInteractionEnabled = false
         return host
     }
 
-    public func updateUIViewController(_ host: UIViewController, context: Context) {
+    public func updateUIViewController(_ host: PlayerPresentationHostVC, context: Context) {
         let coordinator = context.coordinator
         coordinator.viewModel = playerViewModel
+        coordinator.host = host
 
         guard let player = playerViewModel.avPlayerEngine?.player else { return }
 
         if playerViewModel.isPresentingPlayer {
             if let container = coordinator.containerVC, container.presentingViewController != nil {
                 container.playerVC.player = player
+                container.updateChannelGuide(playerViewModel: playerViewModel)
                 coordinator.flashControlsIfChannelChanged(playerViewModel.currentChannel?.id)
                 coordinator.showError(playerViewModel.errorMessage)
             } else {
@@ -238,6 +179,7 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
                     kbVC.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
                     kbVC.onSeekToLive = { [weak vm = playerViewModel] in vm?.seekToLive() }
                     kbVC.allowsPictureInPicturePlayback = true
+                    kbVC.canStartPictureInPictureAutomaticallyFromInline = true
                     kbVC.allowsVideoFrameAnalysis = false
                     kbVC.speeds = []
                     kbVC.showsPlaybackControls = true
@@ -254,35 +196,35 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
                         guard let ch = vm?.previousChannel else { return nil }
                         return (ch.name, ch.normalizedGroupTitle)
                     }
+                    newContainer.onWillDismiss = { [weak coordinator] in
+                        coordinator?.isDismissingPlayer = true
+                    }
                     newContainer.onDismissed = { [weak vm = playerViewModel] in
                         vm?.stop()
                     }
 
                     coordinator.containerVC = newContainer
-                    coordinator.setupErrorOverlay(on: kbVC)
+                    newContainer.updateChannelGuide(playerViewModel: playerViewModel)
                     return newContainer
                 }()
 
                 container.playerVC.player = player
+                container.updateChannelGuide(playerViewModel: playerViewModel)
                 coordinator.lastChannelID = playerViewModel.currentChannel?.id
-
-                DispatchQueue.main.async {
-                    guard container.presentingViewController == nil,
-                          let root = host.view.window?.rootViewController else { return }
-                    var top = root
-                    while let next = top.presentedViewController { top = next }
-                    top.present(container, animated: true)
-                }
+                coordinator.presentIfNeeded(from: host)
             }
         } else if let container = coordinator.containerVC, container.presentingViewController != nil {
+            coordinator.isDismissingPlayer = true
             container.dismiss(animated: true)
+        } else if !playerViewModel.isPresentingPlayer {
+            coordinator.isDismissingPlayer = false
         }
 
         coordinator.showError(playerViewModel.errorMessage)
     }
 
     @MainActor
-    public final class Coordinator: NSObject, AVPlayerViewControllerDelegate {
+    public final class Coordinator: NSObject, @preconcurrency AVPlayerViewControllerDelegate {
         var containerVC: ChannelSwipeContainerVC?
         var playerVC: AVPlayerViewController? { containerVC?.playerVC }
         var viewModel: PlayerViewModel?
@@ -290,9 +232,15 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
         var errorPill: UIView?
         var lastChannelID: UUID?
         var errorDismissTask: Task<Void, Never>?
+        weak var host: PlayerPresentationHostVC?
+        var isDismissingPlayer = false
+        var isInPictureInPicture = false
 
         func setupErrorOverlay(on vc: AVPlayerViewController) {
-            guard let overlay = vc.contentOverlayView else { return }
+            guard errorPill == nil,
+                  let overlay = vc.contentOverlayView,
+                  overlay.window != nil,
+                  overlay.bounds.width > 0 else { return }
 
             let pill = UIView()
             pill.translatesAutoresizingMaskIntoConstraints = false
@@ -318,6 +266,7 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
                 pill.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
                 pill.topAnchor.constraint(equalTo: overlay.safeAreaLayoutGuide.topAnchor, constant: 16),
                 pill.leadingAnchor.constraint(greaterThanOrEqualTo: overlay.leadingAnchor, constant: 24),
+                pill.trailingAnchor.constraint(lessThanOrEqualTo: overlay.trailingAnchor, constant: -24),
 
                 icon.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 16),
                 icon.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
@@ -336,6 +285,9 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
 
         func showError(_ message: String?) {
             errorDismissTask?.cancel()
+            if errorPill == nil, let playerVC {
+                setupErrorOverlay(on: playerVC)
+            }
             if let message {
                 errorLabel?.text = message
                 errorPill?.transform = CGAffineTransform(translationX: 0, y: -100)
@@ -369,12 +321,65 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
             vc.flashControls()
         }
 
+        func presentIfNeeded(from host: PlayerPresentationHostVC? = nil) {
+            guard let container = containerVC,
+                  !isDismissingPlayer,
+                  container.presentingViewController == nil,
+                  viewModel?.isPresentingPlayer == true else { return }
+
+            let host = host ?? self.host
+            guard let host,
+                  host.view.window != nil else { return }
+
+            var top: UIViewController = host
+            while let next = top.presentedViewController { top = next }
+            top.present(container, animated: true) { [weak self, weak container] in
+                guard let self,
+                      let container else { return }
+                self.setupErrorOverlay(on: container.playerVC)
+                self.showError(self.viewModel?.errorMessage)
+            }
+        }
+
+        public func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            isInPictureInPicture = true
+            containerVC?.isInPictureInPicture = true
+            isDismissingPlayer = false
+        }
+
+        public func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+            isInPictureInPicture = false
+            containerVC?.isInPictureInPicture = false
+        }
+
+        public func playerViewController(
+            _ playerViewController: AVPlayerViewController,
+            restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+        ) {
+            guard let host,
+                  let container = containerVC,
+                  container.presentingViewController == nil,
+                  viewModel?.isPresentingPlayer == true else {
+                completionHandler(false)
+                return
+            }
+
+            var top: UIViewController = host
+            while let next = top.presentedViewController { top = next }
+            top.present(container, animated: true) {
+                completionHandler(true)
+            }
+        }
+
         func cleanup() {
             errorDismissTask?.cancel()
             containerVC?.playerVC.delegate = nil
             containerVC?.playerVC.player = nil
             containerVC = nil
             viewModel = nil
+            host = nil
+            isDismissingPlayer = false
+            isInPictureInPicture = false
         }
     }
 
@@ -383,230 +388,4 @@ public struct NativePlayerPresenter: UIViewControllerRepresentable {
     }
 }
 
-#if os(iOS)
-final class KeyboardPlayerVC: AVPlayerViewController {
-    var onPrevious: (() -> Void)?
-    var onNext: (() -> Void)?
-    var onSeekToLive: (() -> Void)?
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        flashControls()
-    }
-
-    override var keyCommands: [UIKeyCommand]? {
-        [
-            UIKeyCommand(action: #selector(handlePrevious), input: UIKeyCommand.inputUpArrow, modifierFlags: [], discoverabilityTitle: "Previous Channel"),
-            UIKeyCommand(action: #selector(handleNext), input: UIKeyCommand.inputDownArrow, modifierFlags: [], discoverabilityTitle: "Next Channel"),
-            UIKeyCommand(action: #selector(handleLive), input: "l", modifierFlags: [], discoverabilityTitle: "Jump to Live"),
-        ]
-    }
-
-    @objc private func handlePrevious() { onPrevious?(); flashControls() }
-    @objc private func handleNext() { onNext?(); flashControls() }
-
-    func flashControls() {
-        showsPlaybackControls = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            self?.showsPlaybackControls = true
-        }
-    }
-    @objc private func handleLive() { onSeekToLive?() }
-}
-
-// MARK: - TikTok-style swipe container
-
-final class ChannelSwipeContainerVC: UIViewController {
-    let playerVC: KeyboardPlayerVC
-    var onNext: (() -> Void)?
-    var onPrevious: (() -> Void)?
-    var onDismissed: (() -> Void)?
-    var nextChannelInfo: (() -> (name: String, group: String)?)?
-    var previousChannelInfo: (() -> (name: String, group: String)?)?
-
-    private var previewView: UIView?
-    private var swipeDirection: SwipeDirection = .none
-
-    private enum SwipeDirection { case none, up, down }
-
-    init(playerVC: KeyboardPlayerVC) {
-        self.playerVC = playerVC
-        super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .fullScreen
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        if isBeingDismissed {
-            onDismissed?()
-        }
-    }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .black
-        view.clipsToBounds = true
-
-        addChild(playerVC)
-        playerVC.view.frame = view.bounds
-        playerVC.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(playerVC.view)
-        playerVC.didMove(toParent: self)
-
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
-        pan.delegate = self
-        view.addGestureRecognizer(pan)
-    }
-
-    override var keyCommands: [UIKeyCommand]? {
-        [
-            UIKeyCommand(action: #selector(handleEscape), input: UIKeyCommand.inputEscape, modifierFlags: [], discoverabilityTitle: "Close Player"),
-        ]
-    }
-
-    override var canBecomeFirstResponder: Bool { true }
-
-    @objc private func handleEscape() {
-        dismiss(animated: true)
-    }
-
-    @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        let translation = gesture.translation(in: view)
-
-        switch gesture.state {
-        case .began:
-            swipeDirection = .none
-            playerVC.showsPlaybackControls = false
-
-        case .changed:
-            guard abs(translation.y) > abs(translation.x) else { return }
-
-            let newDirection: SwipeDirection = translation.y < 0 ? .up : .down
-            let targetInfo: (name: String, group: String)?
-            if newDirection == .up {
-                targetInfo = nextChannelInfo?()
-            } else {
-                targetInfo = previousChannelInfo?()
-            }
-
-            if newDirection != swipeDirection {
-                previewView?.removeFromSuperview()
-                previewView = nil
-                swipeDirection = newDirection
-            }
-
-            if previewView == nil, let info = targetInfo {
-                let preview = makePreviewView(name: info.name, group: info.group)
-                preview.frame = view.bounds
-                let startY: CGFloat = newDirection == .up ? view.bounds.height : -view.bounds.height
-                preview.transform = CGAffineTransform(translationX: 0, y: startY)
-                view.insertSubview(preview, belowSubview: playerVC.view)
-                previewView = preview
-            }
-
-            if targetInfo != nil {
-                playerVC.view.transform = CGAffineTransform(translationX: 0, y: translation.y)
-                let baseY: CGFloat = swipeDirection == .up ? view.bounds.height : -view.bounds.height
-                previewView?.transform = CGAffineTransform(translationX: 0, y: baseY + translation.y)
-            } else {
-                // Rubber-band when no next/previous channel
-                let rubberBand = rubberBandClamp(translation.y, limit: view.bounds.height * 0.15)
-                playerVC.view.transform = CGAffineTransform(translationX: 0, y: rubberBand)
-            }
-
-        case .ended, .cancelled:
-            let velocity = gesture.velocity(in: view)
-            let threshold = view.bounds.height * 0.25
-            let shouldComplete = abs(translation.y) > threshold || abs(velocity.y) > 1000
-
-            let hasTarget = swipeDirection == .up ? nextChannelInfo?() != nil : previousChannelInfo?() != nil
-
-            if shouldComplete && hasTarget && swipeDirection != .none {
-                let finalY: CGFloat = swipeDirection == .up ? -view.bounds.height : view.bounds.height
-                UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.95, initialSpringVelocity: 0, options: .curveEaseOut) {
-                    self.playerVC.view.transform = CGAffineTransform(translationX: 0, y: finalY)
-                    self.previewView?.transform = .identity
-                } completion: { _ in
-                    if self.swipeDirection == .up {
-                        self.onNext?()
-                    } else {
-                        self.onPrevious?()
-                    }
-                    self.playerVC.view.transform = .identity
-                    self.previewView?.removeFromSuperview()
-                    self.previewView = nil
-                    self.swipeDirection = .none
-                    self.playerVC.flashControls()
-                }
-            } else {
-                snapBack()
-            }
-
-        default:
-            break
-        }
-    }
-
-    private func snapBack() {
-        let baseY: CGFloat = swipeDirection == .up ? view.bounds.height : -view.bounds.height
-        UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0) {
-            self.playerVC.view.transform = .identity
-            self.previewView?.transform = CGAffineTransform(translationX: 0, y: baseY)
-        } completion: { _ in
-            self.previewView?.removeFromSuperview()
-            self.previewView = nil
-            self.swipeDirection = .none
-            self.playerVC.showsPlaybackControls = true
-        }
-    }
-
-    private func rubberBandClamp(_ offset: CGFloat, limit: CGFloat) -> CGFloat {
-        let sign: CGFloat = offset < 0 ? -1 : 1
-        let absOffset = abs(offset)
-        return sign * limit * (1 - exp(-absOffset / limit))
-    }
-
-    private func makePreviewView(name: String, group: String) -> UIView {
-        let container = UIView()
-        container.backgroundColor = .black
-
-        let nameLabel = UILabel()
-        nameLabel.text = name
-        nameLabel.font = .systemFont(ofSize: 24, weight: .semibold)
-        nameLabel.textColor = .white
-        nameLabel.textAlignment = .center
-        nameLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        let groupLabel = UILabel()
-        groupLabel.text = group
-        groupLabel.font = .systemFont(ofSize: 15, weight: .regular)
-        groupLabel.textColor = .secondaryLabel
-        groupLabel.textAlignment = .center
-        groupLabel.translatesAutoresizingMaskIntoConstraints = false
-
-        let stack = UIStackView(arrangedSubviews: [nameLabel, groupLabel])
-        stack.axis = .vertical
-        stack.spacing = 6
-        stack.alignment = .center
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(stack)
-
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 32),
-        ])
-
-        return container
-    }
-}
-
-extension ChannelSwipeContainerVC: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        true
-    }
-}
-#endif
 #endif

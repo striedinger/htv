@@ -41,7 +41,10 @@ public struct PlaylistSource: Identifiable, Codable, Hashable, Sendable {
         self.xtreamCredentials = xtreamCredentials
     }
 
-    public static let demo = PlaylistSource(kind: .demo)
+    public static let demo = PlaylistSource(
+        id: UUID(uuid: (0x48, 0x54, 0x56, 0x00, 0x00, 0x00, 0x50, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01)),
+        kind: .demo
+    )
 
     public static func remote(_ url: URL) -> PlaylistSource {
         PlaylistSource(kind: .remote, value: url.absoluteString)
@@ -77,9 +80,22 @@ public struct ChannelGroup: Identifiable, Codable, Hashable, Sendable {
     public var id: String { title }
 }
 
+public struct ChannelGroupSummary: Identifiable, Codable, Hashable, Sendable {
+    public let title: String
+    public let count: Int
+
+    public init(title: String, count: Int) {
+        self.title = title
+        self.count = count
+    }
+
+    public var id: String { title }
+}
+
 public enum PlaylistSelection: Hashable, Sendable {
     case all
     case favorites
+    case favoriteGroups
     case group(String)
 }
 
@@ -94,6 +110,7 @@ public struct Playlist: Identifiable, Hashable, Sendable {
 
     // Derived — not encoded
     public private(set) var groups: [ChannelGroup]
+    public private(set) var groupSummaries: [ChannelGroupSummary]
     private var channelsByGroup: [String: [Channel]]
 
     public init(
@@ -120,12 +137,14 @@ public struct Playlist: Identifiable, Hashable, Sendable {
         self.groups = grouped
             .map { ChannelGroup(title: $0.key, channels: $0.value) }
             .sorted { $0.title.lowercased() < $1.title.lowercased() }
+        self.groupSummaries = groups.map { ChannelGroupSummary(title: $0.title, count: $0.channels.count) }
     }
 
     public func channels(
         in selection: PlaylistSelection,
         searchText: String = "",
-        favoriteIDs: Set<UUID> = []
+        favoriteIDs: Set<UUID> = [],
+        favoriteGroupTitles: Set<String> = []
     ) -> [Channel] {
         let baseChannels: [Channel]
 
@@ -133,15 +152,17 @@ public struct Playlist: Identifiable, Hashable, Sendable {
         case .all:
             baseChannels = channels
         case .favorites:
-            baseChannels = channels.filter { favoriteIDs.contains($0.id) }
+            baseChannels = channels.filter { !Task.isCancelled && favoriteIDs.contains($0.id) }
+        case .favoriteGroups:
+            baseChannels = channels.filter { !Task.isCancelled && favoriteGroupTitles.contains($0.normalizedGroupTitle) }
         case let .group(groupTitle):
             baseChannels = channelsByGroup[groupTitle] ?? []
         }
 
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let query = searchText.htvSearchQuery
         guard !query.isEmpty else { return baseChannels }
 
-        return baseChannels.filter { $0.nameLowercased.contains(query) }
+        return baseChannels.filter { !Task.isCancelled && $0.nameLowercased.contains(query) }
     }
 }
 

@@ -3,6 +3,7 @@ import HTVCore
 
 public struct ChannelListView: View {
     @Bindable private var store: PlaylistStore
+    private let selection: PlaylistSelection
     private let onPlay: (Channel, [Channel]) -> Void
 
     private static let pageSize = 500
@@ -11,9 +12,12 @@ public struct ChannelListView: View {
     @State private var visibleCount = ChannelListView.pageSize
     @State private var debouncedSearch = ""
     @State private var debounceTask: Task<Void, Never>?
+    @State private var filterTask: Task<Void, Never>?
+    @State private var isFiltering = false
 
-    public init(store: PlaylistStore, onPlay: @escaping (Channel, [Channel]) -> Void) {
+    public init(store: PlaylistStore, selection: PlaylistSelection, onPlay: @escaping (Channel, [Channel]) -> Void) {
         self.store = store
+        self.selection = selection
         self.onPlay = onPlay
     }
 
@@ -44,8 +48,12 @@ public struct ChannelListView: View {
                 }
                 #endif
 
+                if isFiltering && allFiltered.isEmpty {
+                    ProgressView()
+                }
+
                 ForEach(displayedChannels) { channel in
-                    Button { onPlay(channel, Array(allFiltered)) } label: {
+                    Button { onPlay(channel, allFiltered) } label: {
                         ChannelRow(
                             channel: channel,
                             isFavorite: store.favoriteIDs.contains(channel.id),
@@ -97,6 +105,9 @@ public struct ChannelListView: View {
             .scrollIndicators(.visible)
             #if os(iOS)
             .searchable(text: $store.searchText, prompt: "Search channels")
+            #if DEBUG
+            .background(SearchActivityLogger(name: "Channel"))
+            #endif
             #endif
             #if os(tvOS)
             .focusSection()
@@ -111,30 +122,120 @@ public struct ChannelListView: View {
             #endif
         }
         .onChange(of: store.searchText) { _, newValue in
+            PerformanceLog.event("Channel search changed count=\(newValue.count)")
             debounceTask?.cancel()
             if newValue.isEmpty {
-                refilter(search: "")
+                scheduleRefilter(search: "")
             } else {
                 debounceTask = Task {
                     try? await Task.sleep(for: .milliseconds(400))
                     guard !Task.isCancelled else { return }
-                    refilter(search: newValue)
+                    scheduleRefilter(search: newValue)
                 }
             }
         }
-        .onChange(of: store.selection) { refilter(search: debouncedSearch) }
-        .onChange(of: store.selectedPlaylistID) { refilter(search: debouncedSearch) }
-        .onAppear { refilter(search: store.searchText) }
+        .onChange(of: store.selectedPlaylistID) { scheduleRefilter(search: debouncedSearch) }
+        .onChange(of: store.selectedPlaylist?.loadedAt) { scheduleRefilter(search: debouncedSearch) }
+        .onChange(of: store.favoriteIDs) { scheduleRefilter(search: debouncedSearch) }
+        .onChange(of: store.favoriteGroupTitles) { scheduleRefilter(search: debouncedSearch) }
+        .onAppear {
+            PerformanceLog.event("Channel list appeared")
+            scheduleRefilter(search: store.searchText)
+        }
+        .onDisappear {
+            debounceTask?.cancel()
+            filterTask?.cancel()
+        }
     }
 
-    private func refilter(search: String) {
+    private func scheduleRefilter(search: String) {
+        let query = search.htvSearchQuery
+        logSearchDiagnostics(raw: search, query: query)
+        PerformanceLog.event("Channel filter scheduled empty=\(query.isEmpty)")
         debouncedSearch = search
         visibleCount = Self.pageSize
-        allFiltered = store.selectedPlaylist?.channels(
-            in: store.selection ?? .all,
-            searchText: search,
-            favoriteIDs: store.favoriteIDs
-        ) ?? []
+        filterTask?.cancel()
+
+        guard let playlist = store.selectedPlaylist else {
+            allFiltered = []
+            isFiltering = false
+            return
+        }
+
+        let favoriteIDs = store.favoriteIDs
+        let favoriteGroupTitles = store.favoriteGroupTitles
+        isFiltering = true
+        filterTask = Task {
+            let worker = Task.detached(priority: .userInitiated) {
+                playlist.channels(
+                    in: selection,
+                    searchText: search,
+                    favoriteIDs: favoriteIDs,
+                    favoriteGroupTitles: favoriteGroupTitles
+                )
+            }
+            let channels = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+
+            guard !Task.isCancelled else { return }
+            allFiltered = channels
+            isFiltering = false
+            PerformanceLog.event("Channel filter finished count=\(channels.count)")
+            if !query.isEmpty, channels.isEmpty {
+                Self.logNoChannelMatches(
+                    query: query,
+                    baseCount: playlist.channels(
+                        in: selection,
+                        favoriteIDs: favoriteIDs,
+                        favoriteGroupTitles: favoriteGroupTitles
+                    ).count
+                )
+            }
+        }
+    }
+
+    private func logSearchDiagnostics(raw: String, query: String) {
+        #if DEBUG
+        PerformanceLog.event(
+            """
+            Channel search diagnostic rawCount=\(raw.count) queryCount=\(query.count) \
+            hidden=\(Self.hasHiddenInputScalars(raw)) rawScalars=\(Self.scalarHex(raw)) query=\(Self.debugSearchText(query))
+            """
+        )
+        #endif
+    }
+
+    private static func logNoChannelMatches(query: String, baseCount: Int) {
+        #if DEBUG
+        PerformanceLog.event(
+            """
+            Channel search zero matches query=\(debugSearchText(query)) \
+            queryScalars=\(scalarHex(query)) searchedChannels=\(baseCount)
+            """
+        )
+        #endif
+    }
+
+    private static func scalarHex(_ text: String) -> String {
+        text.unicodeScalars.prefix(48).map { scalar in
+            String(format: "U+%04X", scalar.value)
+        }.joined(separator: ",")
+    }
+
+    private static func debugSearchText(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\t", with: "\\t")
+    }
+
+    private static func hasHiddenInputScalars(_ text: String) -> Bool {
+        text.unicodeScalars.contains { scalar in
+            scalar.value == 0xFFFC || scalar.value == 0x200B || scalar.value == 0x200C || scalar.value == 0x200D || scalar.value == 0xFEFF
+        }
     }
 
     private func isFocused(_ channel: Channel) -> Bool {

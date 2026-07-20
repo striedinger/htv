@@ -10,6 +10,7 @@ public enum PlaylistLoadingError: LocalizedError, Equatable {
     case invalidEncoding
     case invalidResponseStatus(Int)
     case emptyPlaylist
+    case responseTooLarge(Int)
 
     public var errorDescription: String? {
         switch self {
@@ -21,18 +22,47 @@ public enum PlaylistLoadingError: LocalizedError, Equatable {
             return "The playlist source returned HTTP status \(statusCode)."
         case .emptyPlaylist:
             return "The playlist did not contain any playable channels."
+        case let .responseTooLarge(maximumBytes):
+            return "The playlist exceeds the \(maximumBytes / 1_024 / 1_024) MB size limit."
         }
     }
 }
 
 public struct RemotePlaylistLoader: PlaylistLoading {
-    public init() {}
+    private static let maximumPlaylistBytes = 100 * 1_024 * 1_024
+    private static let maximumPastedPlaylistBytes = 20 * 1_024 * 1_024
+
+    private let session: URLSession
+
+    public init(session: URLSession = .shared) {
+        self.session = session
+    }
 
     public func loadPlaylist(from source: PlaylistSource) async throws -> Playlist {
         switch source.kind {
         case .demo:
             var playlist = Playlist.sample
             playlist.source = source
+            playlist.channels = playlist.channels.map { channel in
+                Channel(
+                    id: Channel.stableID(sourceID: source.id, identity: channel.streamURL.absoluteString),
+                    name: channel.name,
+                    streamURL: channel.streamURL,
+                    logoURL: channel.logoURL,
+                    groupTitle: channel.groupTitle,
+                    tvgID: channel.tvgID,
+                    tvgName: channel.tvgName,
+                    metadata: channel.metadata
+                )
+            }
+            playlist = Playlist(
+                id: playlist.id,
+                title: playlist.title,
+                source: source,
+                sourceID: source.id,
+                loadedAt: .now,
+                channels: playlist.channels
+            )
             return playlist
         case .remote:
             return try await loadRemotePlaylist(from: source)
@@ -47,13 +77,12 @@ public struct RemotePlaylistLoader: PlaylistLoading {
         guard
             let value = source.value,
             let url = URL(string: value),
-            url.scheme?.isEmpty == false
+            Self.isSupportedNetworkURL(url)
         else {
             throw PlaylistLoadingError.invalidSource
         }
 
-        let (data, response) = try await URLSession.shared.data(from: url)
-        try validateHTTPResponse(response)
+        let data = try await fetchData(from: url)
 
         guard !data.isEmpty else {
             throw PlaylistLoadingError.emptyPlaylist
@@ -73,6 +102,10 @@ public struct RemotePlaylistLoader: PlaylistLoading {
             throw PlaylistLoadingError.invalidSource
         }
 
+        guard value.utf8.count <= Self.maximumPastedPlaylistBytes else {
+            throw PlaylistLoadingError.responseTooLarge(Self.maximumPastedPlaylistBytes)
+        }
+
         return try await parsePlaylist(
             value,
             source: source,
@@ -89,7 +122,7 @@ public struct RemotePlaylistLoader: PlaylistLoading {
     ) async throws -> Playlist {
         let normalizedString = normalizePlaylistString(rawString)
         let parsedPlaylist = try await PlaylistParser().parse(normalizedString)
-        let channels = parsedPlaylist.medias.map(makeChannel(from:))
+        let channels = parsedPlaylist.medias.map { makeChannel(from: $0, sourceID: source.id) }
 
         guard !channels.isEmpty else {
             throw PlaylistLoadingError.emptyPlaylist
@@ -139,12 +172,16 @@ public struct RemotePlaylistLoader: PlaylistLoading {
         return trimmed
     }
 
-    private func makeChannel(from media: M3UKit.Playlist.Media) -> Channel {
+    private func makeChannel(from media: M3UKit.Playlist.Media, sourceID: UUID) -> Channel {
         let rawName = media.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let attributeName = media.attributes.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = firstNonEmpty(attributeName, rawName) ?? media.url.absoluteString
 
         return Channel(
+            id: Channel.stableID(
+                sourceID: sourceID,
+                identity: firstNonEmpty(media.attributes.id).map { "tvg-id:\($0)" } ?? "url:\(media.url.absoluteString)"
+            ),
             name: resolvedName,
             streamURL: media.url,
             logoURL: makeURL(from: media.attributes.logo),
@@ -204,6 +241,9 @@ public struct RemotePlaylistLoader: PlaylistLoading {
         return metadata
     }
 
+}
+
+extension RemotePlaylistLoader {
     // MARK: - Xtream Codes
 
     private func loadXtreamPlaylist(from source: PlaylistSource) async throws -> Playlist {
@@ -228,12 +268,14 @@ public struct RemotePlaylistLoader: PlaylistLoading {
                 ?? "Ungrouped"
 
             return Channel(
+                id: Channel.stableID(sourceID: source.id, identity: "xtream:\(stream.streamID)"),
                 name: stream.name.trimmingCharacters(in: .whitespacesAndNewlines),
                 streamURL: url,
                 logoURL: stream.streamIcon.flatMap({ URL(string: $0) }),
                 groupTitle: groupTitle.isEmpty ? "Ungrouped" : groupTitle,
                 tvgID: stream.epgChannelID,
-                tvgName: stream.name
+                tvgName: stream.name,
+                metadata: ["xtreamStreamID": stream.streamID]
             )
         }
 
@@ -257,8 +299,7 @@ public struct RemotePlaylistLoader: PlaylistLoading {
                 URLQueryItem(name: "action", value: "get_live_categories")
             ])
 
-        let (data, response) = try await URLSession.shared.data(from: url)
-        try validateHTTPResponse(response)
+        let data = try await fetchData(from: url)
 
         return (try? JSONDecoder().decode([XtreamCategory].self, from: data)) ?? []
     }
@@ -271,8 +312,7 @@ public struct RemotePlaylistLoader: PlaylistLoading {
                 URLQueryItem(name: "action", value: "get_live_streams")
             ])
 
-        let (data, response) = try await URLSession.shared.data(from: url)
-        try validateHTTPResponse(response)
+        let data = try await fetchData(from: url)
 
         guard !data.isEmpty else {
             throw PlaylistLoadingError.emptyPlaylist
@@ -284,7 +324,51 @@ public struct RemotePlaylistLoader: PlaylistLoading {
 
     private func xtreamStreamURL(baseURL: URL, creds: XtreamCredentials, streamID: String) -> URL? {
         guard !streamID.isEmpty else { return nil }
-        return URL(string: "\(baseURL.absoluteString)/live/\(creds.username)/\(creds.password)/\(streamID).m3u8")
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+        let encodedComponents = ["live", creds.username, creds.password, "\(streamID).m3u8"]
+            .compactMap(Self.percentEncodedPathComponent)
+        guard encodedComponents.count == 4 else { return nil }
+        let basePath = components?.percentEncodedPath.trimmingCharacters(in: CharacterSet(charactersIn: "/")) ?? ""
+        components?.percentEncodedPath = "/" + ([basePath] + encodedComponents).filter { !$0.isEmpty }.joined(separator: "/")
+        return components?.url
+    }
+
+    private func fetchData(from url: URL) async throws -> Data {
+        guard Self.isSupportedNetworkURL(url) else {
+            throw PlaylistLoadingError.invalidSource
+        }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        let (bytes, response) = try await session.bytes(for: request)
+        try validateHTTPResponse(response)
+
+        if response.expectedContentLength > Self.maximumPlaylistBytes {
+            throw PlaylistLoadingError.responseTooLarge(Self.maximumPlaylistBytes)
+        }
+
+        var data = Data()
+        if response.expectedContentLength > 0 {
+            data.reserveCapacity(min(Int(response.expectedContentLength), Self.maximumPlaylistBytes))
+        }
+        for try await byte in bytes {
+            guard data.count < Self.maximumPlaylistBytes else {
+                throw PlaylistLoadingError.responseTooLarge(Self.maximumPlaylistBytes)
+            }
+            data.append(byte)
+        }
+        return data
+    }
+
+    private static func isSupportedNetworkURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return scheme == "http" || scheme == "https"
+    }
+
+    private static func percentEncodedPathComponent(_ value: String) -> String? {
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/?#%")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed)
     }
 
     private func validateHTTPResponse(_ response: URLResponse) throws {

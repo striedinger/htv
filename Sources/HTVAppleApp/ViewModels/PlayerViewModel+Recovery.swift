@@ -1,0 +1,198 @@
+import AVFoundation
+import CoreMedia
+import os
+
+extension PlayerViewModel {
+    func attemptSoftRecovery(for item: AVPlayerItem, reason: String) {
+        guard !isUserPaused,
+              let player = avPlayerEngine?.player else { return }
+
+        seekToLiveEdge(on: player, item: item, allowsBackwardSeek: false, reason: "Soft recovery")
+        player.play()
+
+        schedulePlaybackRecovery(
+            for: item,
+            reason: reason,
+            delay: .seconds(30),
+            shouldReconnectReadyItem: false,
+            ignoresUserPaused: false,
+            priority: .soft
+        )
+    }
+
+    func scheduleWaitingRecovery(for item: AVPlayerItem) {
+        guard !isUserPaused,
+              waitingRecoveryTask == nil else { return }
+
+        waitingRecoveryTask = Task { [weak self, weak item] in
+            try? await Task.sleep(for: .seconds(20))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                defer { self?.waitingRecoveryTask = nil }
+
+                guard let self,
+                      let item,
+                      !self.isUserPaused,
+                      self.avPlayerEngine?.player.currentItem === item,
+                      self.avPlayerEngine?.player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
+
+                self.errorMessage = "Still buffering"
+                Self.logger.warning("Waiting recovery firing for stuck waitingToPlayAtSpecifiedRate")
+                self.attemptSoftRecovery(for: item, reason: "Still buffering")
+            }
+        }
+    }
+
+    func schedulePlaybackRecovery(
+        for item: AVPlayerItem,
+        reason: String,
+        delay: Duration,
+        shouldReconnectReadyItem: Bool,
+        ignoresUserPaused: Bool,
+        priority: RecoveryPriority
+    ) {
+        guard let player = avPlayerEngine?.player,
+              let channel = currentChannel,
+              ignoresUserPaused || !isUserPaused,
+              recoveryAttempts < Self.maxRecoveryAttempts else { return }
+
+        if let pendingRecoveryPriority,
+           pendingRecoveryPriority.rawValue >= priority.rawValue {
+            Self.logger.info(
+                """
+                Skip recovery reason=\(reason, privacy: .public) \
+                existingPriority=\(pendingRecoveryPriority.rawValue, privacy: .public) \
+                newPriority=\(priority.rawValue, privacy: .public)
+                """
+            )
+            return
+        }
+
+        let channelID = channel.id
+        recoveryTask?.cancel()
+        recoveryTask = nil
+        pendingRecoveryPriority = nil
+
+        let attempt = recoveryAttempts + 1
+        pendingRecoveryPriority = priority
+        Self.logger.warning(
+            """
+            Schedule recovery reason=\(reason, privacy: .public) \
+            attempt=\(attempt, privacy: .public) \
+            priority=\(priority.rawValue, privacy: .public)
+            """
+        )
+        recoveryTask = Task { [weak self, weak player, weak item] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                defer {
+                    self?.recoveryTask = nil
+                    self?.pendingRecoveryPriority = nil
+                }
+
+                guard let item,
+                      let player else {
+                    Self.logger.warning("Recovery aborted: item/player deallocated")
+                    return
+                }
+
+                guard let self,
+                      self.currentChannel?.id == channelID,
+                      ignoresUserPaused || !self.isUserPaused,
+                      player.currentItem === item,
+                      item.status == .failed ||
+                      shouldReconnectReadyItem && (item.status != .readyToPlay || player.timeControlStatus != .playing) else {
+                    Self.logger.info(
+                        """
+                        Recovery skipped at fire itemStatus=\(item.status.rawValue, privacy: .public) \
+                        timeControl=\(player.timeControlStatus.rawValue, privacy: .public) \
+                        userPaused=\(self?.isUserPaused ?? false, privacy: .public)
+                        """
+                    )
+                    return
+                }
+
+                self.errorMessage = "\(reason). Reconnecting \(attempt)/\(Self.maxRecoveryAttempts)..."
+                self.recoveryAttempts = attempt
+                Self.logger.warning("Recovery firing reason=\(reason, privacy: .public) attempt=\(attempt, privacy: .public)")
+                self.shouldSeekToLiveOnReady = true
+                self.cleanupObservers()
+                self.engine.play(channel: channel)
+                self.observePlayback()
+            }
+        }
+    }
+
+    func scheduleRecoveryIfAllowed(for item: AVPlayerItem, reason: String, delay: Duration) {
+        if let status = blockingHTTPStatus(for: item) {
+            errorMessage = "Cannot play: provider returned HTTP \(status). Stop other active streams or try another network."
+            Self.logger.error("Recovery blocked reason=\(reason, privacy: .public) httpStatus=\(status, privacy: .public)")
+            return
+        }
+
+        schedulePlaybackRecovery(
+            for: item,
+            reason: reason,
+            delay: delay,
+            shouldReconnectReadyItem: true,
+            ignoresUserPaused: true,
+            priority: .fatal
+        )
+    }
+
+    func seekToLiveEdge(on player: AVPlayer, item: AVPlayerItem, allowsBackwardSeek: Bool, reason: String) {
+        guard let seekableRange = item.seekableTimeRanges.last?.timeRangeValue else {
+            Self.logger.info("Live edge seek skipped reason=\(reason, privacy: .public) no seekable range")
+            return
+        }
+
+        let livePosition = CMTimeAdd(seekableRange.start, seekableRange.duration)
+        let offset = CMTime(seconds: 2, preferredTimescale: 600)
+        let target = CMTimeCompare(seekableRange.duration, offset) > 0 ? CMTimeSubtract(livePosition, offset) : livePosition
+        let current = player.currentTime()
+
+        guard allowsBackwardSeek || CMTimeCompare(target, current) > 0 else {
+            Self.logger.info(
+                """
+                Live edge seek skipped reason=\(reason, privacy: .public) \
+                target=\(target.seconds, privacy: .public) \
+                current=\(current.seconds, privacy: .public)
+                """
+            )
+            return
+        }
+
+        Self.logger.info(
+            """
+            Live edge seek reason=\(reason, privacy: .public) \
+            target=\(target.seconds, privacy: .public) \
+            current=\(current.seconds, privacy: .public) \
+            allowsBackward=\(allowsBackwardSeek, privacy: .public)
+            """
+        )
+        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    func scheduleStablePlaybackReset(for item: AVPlayerItem) {
+        stablePlaybackTask?.cancel()
+        stablePlaybackTask = Task { [weak self, weak item] in
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self,
+                      let item,
+                      self.avPlayerEngine?.player.currentItem === item,
+                      self.avPlayerEngine?.player.timeControlStatus == .playing else { return }
+                self.recoveryAttempts = 0
+                self.stablePlaybackTask = nil
+            }
+        }
+    }
+}
+
+enum RecoveryPriority: Int {
+    case soft = 0
+    case hard = 1
+    case fatal = 2
+}

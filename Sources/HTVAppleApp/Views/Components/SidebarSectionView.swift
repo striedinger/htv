@@ -1,24 +1,43 @@
 import SwiftUI
 import HTVCore
+#if os(iOS)
+import UIKit
+#endif
 
 public struct SidebarSectionView: View {
     @Bindable private var store: PlaylistStore
     @Binding var isShowingAddPlaylist: Bool
-    @State private var groupSearchInput = ""
-    @State private var groupSearchDebounced = ""
-    @State private var groupDebounceTask: Task<Void, Never>?
-    @State private var cachedGroups: [ChannelGroup] = []
+    private let onSelectChannels: (PlaylistSelection) -> Void
+    private let onResumeChannel: (Channel, [Channel]) -> Void
+    private let onShowGroups: () -> Void
+    private static let groupPageSize = 60
+
+    @State private var favoriteCountTask: Task<Void, Never>?
+    @State private var cachedFavoriteCount = 0
     #if os(tvOS)
     @FocusState private var focusedItem: SidebarFocusedItem?
     #endif
 
-    public init(store: PlaylistStore, isShowingAddPlaylist: Binding<Bool>) {
+    public init(
+        store: PlaylistStore,
+        isShowingAddPlaylist: Binding<Bool>,
+        onSelectChannels: @escaping (PlaylistSelection) -> Void,
+        onResumeChannel: @escaping (Channel, [Channel]) -> Void,
+        onShowGroups: @escaping () -> Void
+    ) {
         self.store = store
+        self.onSelectChannels = onSelectChannels
+        self.onResumeChannel = onResumeChannel
+        self.onShowGroups = onShowGroups
         _isShowingAddPlaylist = isShowingAddPlaylist
     }
 
-    private var favoriteCount: Int {
-        store.selectedPlaylist?.channels.filter { store.favoriteIDs.contains($0.id) }.count ?? 0
+    private var favoriteGroupCount: Int {
+        store.groupSummaries.reduce(into: 0) { count, group in
+            if store.favoriteGroupTitles.contains(group.title) {
+                count += 1
+            }
+        }
     }
 
     public var body: some View {
@@ -35,39 +54,51 @@ public struct SidebarSectionView: View {
         #else
         .listStyle(.sidebar)
         #endif
-        .searchable(text: $groupSearchInput, prompt: "Filter groups")
-        .onChange(of: groupSearchInput) { _, newValue in
-            groupDebounceTask?.cancel()
-            if newValue.isEmpty {
-                groupSearchDebounced = ""
-                recomputeGroups()
-            } else {
-                groupDebounceTask = Task {
-                    try? await Task.sleep(for: .milliseconds(300))
-                    guard !Task.isCancelled else { return }
-                    groupSearchDebounced = newValue
-                    recomputeGroups()
-                }
-            }
-        }
         .onChange(of: store.selectedPlaylistID) {
-            recomputeGroups()
+            scheduleFavoriteCountRecompute()
         }
         .onChange(of: store.loadedPlaylists.count) {
-            recomputeGroups()
+            scheduleFavoriteCountRecompute()
+        }
+        .onChange(of: store.selectedPlaylist?.loadedAt) {
+            scheduleFavoriteCountRecompute()
+        }
+        .onChange(of: store.favoriteIDs) {
+            scheduleFavoriteCountRecompute()
         }
         .task {
-            recomputeGroups()
+            scheduleFavoriteCountRecompute()
+        }
+        .onDisappear {
+            favoriteCountTask?.cancel()
         }
     }
 
-    private func recomputeGroups() {
-        let groups = store.groups
-        let query = groupSearchDebounced.trimmingCharacters(in: .whitespacesAndNewlines)
-        if query.isEmpty {
-            cachedGroups = groups
-        } else {
-            cachedGroups = groups.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    private func scheduleFavoriteCountRecompute() {
+        guard let playlist = store.selectedPlaylist else {
+            cachedFavoriteCount = 0
+            return
+        }
+
+        let channels = playlist.channels
+        let favoriteIDs = store.favoriteIDs
+        favoriteCountTask?.cancel()
+        favoriteCountTask = Task {
+            let worker = Task.detached(priority: .utility) {
+                channels.reduce(into: 0) { count, channel in
+                    if !Task.isCancelled, favoriteIDs.contains(channel.id) {
+                        count += 1
+                    }
+                }
+            }
+            let count = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+
+            guard !Task.isCancelled else { return }
+            cachedFavoriteCount = count
         }
     }
 
@@ -149,6 +180,28 @@ public struct SidebarSectionView: View {
     @ViewBuilder
     private var librarySection: some View {
         Section("Library") {
+            if let channel = store.resumableChannel,
+               let playlist = store.selectedPlaylist {
+                Button {
+                    dismissKeyboard()
+                    onResumeChannel(channel, playlist.channels)
+                } label: {
+                    Label("Resume playing \(channel.name)", systemImage: "play.circle.fill")
+                }
+                .contextMenu {
+                    Button {
+                        Task {
+                            await store.clearLastPlayed()
+                        }
+                    } label: {
+                        Label("Clear Resume", systemImage: "xmark.circle")
+                    }
+                }
+                #if os(iOS)
+                .focusable()
+                #endif
+            }
+
             selectionRow(
                 title: "All Channels",
                 systemImage: "square.grid.2x2",
@@ -157,9 +210,9 @@ public struct SidebarSectionView: View {
             )
 
             selectionRow(
-                title: "Favorites",
+                title: "Channel Favorites",
                 systemImage: "heart.fill",
-                badge: favoriteCount > 0 ? favoriteCount : nil,
+                badge: cachedFavoriteCount > 0 ? cachedFavoriteCount : nil,
                 selection: .favorites
             )
         }
@@ -167,17 +220,31 @@ public struct SidebarSectionView: View {
 
     @ViewBuilder
     private var groupsSection: some View {
-        if !cachedGroups.isEmpty {
-            Section("Groups (\(cachedGroups.count))") {
-                ForEach(cachedGroups) { group in
-                    selectionRow(
-                        title: group.title,
-                        systemImage: "folder",
-                        badge: group.channels.count,
-                        selection: .group(group.title)
-                    )
+        Section("Groups") {
+            Button {
+                dismissKeyboard()
+                onShowGroups()
+            } label: {
+                HStack {
+                    Label("Groups", systemImage: "folder")
+                    Spacer()
+                    Text("\(store.groupSummaries.count)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
+                .contentShape(Rectangle())
             }
+
+            selectionRow(
+                title: "Group Favorites",
+                systemImage: "heart.fill",
+                badge: favoriteGroupCount > 0 ? favoriteGroupCount : nil,
+                selection: .favoriteGroups
+            )
         }
     }
 
@@ -185,7 +252,8 @@ public struct SidebarSectionView: View {
 
     private func selectionRow(title: String, systemImage: String, badge: Int?, selection: PlaylistSelection) -> some View {
         Button {
-            store.selection = selection
+            dismissKeyboard()
+            onSelectChannels(selection)
         } label: {
             #if os(tvOS)
             let isFocused = focusedItem == .selection(selection)
@@ -218,6 +286,12 @@ public struct SidebarSectionView: View {
         isFocused ? .black : .primary
         #else
         .primary
+        #endif
+    }
+
+    private func dismissKeyboard() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         #endif
     }
 }

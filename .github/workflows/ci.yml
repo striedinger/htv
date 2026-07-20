@@ -48,7 +48,7 @@ jobs:
       - name: Resolve packages
         run: xcodebuild -resolvePackageDependencies -scheme ${{ matrix.scheme }}
       - name: Build
-        run: xcodebuild build -scheme ${{ matrix.scheme }} -destination '${{ matrix.destination }}' -quiet
+        run: xcodebuild build -scheme ${{ matrix.scheme }} -configuration Release -destination '${{ matrix.destination }}' -quiet
 
   test:
     name: Tests
@@ -59,4 +59,4 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.0.app || sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
       - name: Build & run tests
-        run: swift test 2>&1 || echo "::warning::Tests could not run (likely requires macOS 26 runtime). Build-only verification passed."
+        run: swift test

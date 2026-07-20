@@ -14,6 +14,7 @@ public struct PlaylistSettingsView: View {
     @State private var xtreamPassword = ""
     @State private var isAdding = false
     @State private var errorMessage: String?
+    @State private var isConfirmingDelete = false
 
     public init(store: PlaylistStore) {
         self.store = store
@@ -45,10 +46,12 @@ public struct PlaylistSettingsView: View {
     private var settingsForm: some View {
         Form {
             Section {
-                Picker("Source Type", selection: $sourceTab) {
-                    Text("M3U URL").tag(PlaylistSourceKind.remote)
-                    Text("Xtream Codes").tag(PlaylistSourceKind.xtream)
-                    Text("Demo").tag(PlaylistSourceKind.demo)
+                Picker(selection: $sourceTab) {
+                    Label("M3U URL", systemImage: "link").tag(PlaylistSourceKind.remote)
+                    Label("Xtream Codes", systemImage: "server.rack").tag(PlaylistSourceKind.xtream)
+                    Label("Demo", systemImage: "play.rectangle").tag(PlaylistSourceKind.demo)
+                } label: {
+                    Label("Source Type", systemImage: "list.bullet.rectangle")
                 }
                 #if os(tvOS)
                 .pickerStyle(.inline)
@@ -86,17 +89,33 @@ public struct PlaylistSettingsView: View {
             if !store.loadedPlaylists.isEmpty {
                 Section {
                     Button(role: .destructive) {
-                        Task {
-                            await store.clearAll()
-                            ImageCache.default.clearMemoryCache()
-                            ImageCache.default.clearDiskCache()
-                            dismiss()
-                        }
+                        isConfirmingDelete = true
                     } label: {
-                        Label("Clear Cache", systemImage: "trash")
+                        Label("Delete All Data", systemImage: "trash")
                     }
                 }
             }
+
+            Section("About") {
+                NavigationLink {
+                    PrivacyPolicyView()
+                } label: {
+                    Label("Privacy", systemImage: "hand.raised")
+                }
+            }
+        }
+        .confirmationDialog("Delete all HTV data?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete All Data", role: .destructive) {
+                Task {
+                    await store.clearAll()
+                    ImageCache.default.clearMemoryCache()
+                    ImageCache.default.clearDiskCache()
+                    dismiss()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes playlists, credentials, favorites, viewing history, and cached artwork from this device.")
         }
     }
 

@@ -13,7 +13,11 @@ public final class PlaylistStore {
     public private(set) var lastErrorDescription: String?
     public var selection: PlaylistSelection?
     public var searchText = ""
+    public var groupSearchText = ""
     public var favoriteIDs: Set<UUID>
+    public var favoriteGroupTitles: Set<String>
+    public private(set) var lastPlayedPlaylistID: UUID?
+    public private(set) var lastPlayedChannelID: UUID?
 
     // MARK: - Private
 
@@ -26,12 +30,14 @@ public final class PlaylistStore {
         loader: any PlaylistLoading = RemotePlaylistLoader(),
         cacheStore: any PlaylistCacheStoring = InMemoryPlaylistCacheStore(),
         preferencesStore: any PlaylistPreferencesStoring = InMemoryPlaylistPreferencesStore(),
-        favoriteIDs: Set<UUID> = []
+        favoriteIDs: Set<UUID> = [],
+        favoriteGroupTitles: Set<String> = []
     ) {
         self.loader = loader
         self.cacheStore = cacheStore
         self.preferencesStore = preferencesStore
         self.favoriteIDs = favoriteIDs
+        self.favoriteGroupTitles = favoriteGroupTitles
     }
 
     // MARK: - Computed
@@ -42,6 +48,16 @@ public final class PlaylistStore {
 
     public var groups: [ChannelGroup] {
         selectedPlaylist?.groups ?? []
+    }
+
+    public var groupSummaries: [ChannelGroupSummary] {
+        selectedPlaylist?.groupSummaries ?? []
+    }
+
+    public var resumableChannel: Channel? {
+        guard selectedPlaylistID == lastPlayedPlaylistID,
+              let lastPlayedChannelID else { return nil }
+        return selectedPlaylist?.channels.first { $0.id == lastPlayedChannelID }
     }
 
     // MARK: - Bootstrap
@@ -63,6 +79,9 @@ public final class PlaylistStore {
                 configuredSources = prefs.sources
                 selectedPlaylistID = prefs.selectedPlaylistID
                 favoriteIDs = Set(prefs.favoriteIDs)
+                favoriteGroupTitles = Set(prefs.favoriteGroupTitles.map(Self.normalizedGroupTitle))
+                lastPlayedPlaylistID = prefs.lastPlayedPlaylistID
+                lastPlayedChannelID = prefs.lastPlayedChannelID
             }
         } catch {
             lastErrorDescription = error.localizedDescription
@@ -73,8 +92,14 @@ public final class PlaylistStore {
         do {
             if let cache = try await cacheStore.loadCache() {
                 loadedPlaylists = cache.playlists
-                if selectedPlaylistID == nil, let first = loadedPlaylists.first {
-                    selectedPlaylistID = first.id
+                if !loadedPlaylists.contains(where: { $0.id == selectedPlaylistID }) {
+                    selectedPlaylistID = loadedPlaylists.first?.id
+                }
+                let channelIDs = Set(loadedPlaylists.flatMap(\.channels).map(\.id))
+                favoriteIDs.formIntersection(channelIDs)
+                if let lastPlayedChannelID, !channelIDs.contains(lastPlayedChannelID) {
+                    lastPlayedPlaylistID = nil
+                    self.lastPlayedChannelID = nil
                 }
             }
         } catch {
@@ -86,10 +111,11 @@ public final class PlaylistStore {
 
     @discardableResult
     public func addPlaylist(from source: PlaylistSource, customName: String? = nil) async -> Bool {
-        configuredSources.append(source)
+        let snapshot = snapshot()
         isLoading = true
         warningMessage = nil
         lastErrorDescription = nil
+        defer { isLoading = false }
 
         do {
             var playlist = try await loader.loadPlaylist(from: source)
@@ -98,21 +124,22 @@ public final class PlaylistStore {
             if let name = customName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 playlist.title = name.trimmingCharacters(in: .whitespacesAndNewlines)
             }
+            configuredSources.append(source)
             loadedPlaylists.append(playlist)
             selectedPlaylistID = playlist.id
             selection = nil
             try await saveAll()
-            isLoading = false
             return true
         } catch {
+            restore(snapshot)
             lastErrorDescription = error.localizedDescription
-            configuredSources.removeAll { $0.id == source.id }
-            isLoading = false
+            try? await saveAll()
             return false
         }
     }
 
     public func removePlaylist(id: UUID) async {
+        let snapshot = snapshot()
         let removedSourceID = loadedPlaylists.first { $0.id == id }?.sourceID
         loadedPlaylists.removeAll { $0.id == id }
         if let removedSourceID {
@@ -127,14 +154,18 @@ public final class PlaylistStore {
         do {
             try await saveAll()
         } catch {
+            restore(snapshot)
             lastErrorDescription = error.localizedDescription
+            try? await saveAll()
         }
     }
 
     public func selectPlaylist(_ id: UUID) {
+        guard loadedPlaylists.contains(where: { $0.id == id }) else { return }
         selectedPlaylistID = id
         selection = nil
         searchText = ""
+        groupSearchText = ""
     }
 
     // MARK: - Refresh
@@ -165,12 +196,15 @@ public final class PlaylistStore {
     }
 
     private func refreshPlaylist(source: PlaylistSource, existingID: UUID?) async {
+        let snapshot = snapshot()
         do {
             var playlist = try await loader.loadPlaylist(from: source)
             playlist.sourceID = source.id
             if let existingID {
                 playlist.id = existingID
                 if let index = loadedPlaylists.firstIndex(where: { $0.id == existingID }) {
+                    playlist.title = loadedPlaylists[index].title
+                    migrateChannelReferences(from: loadedPlaylists[index], to: playlist)
                     loadedPlaylists[index] = playlist
                 } else {
                     loadedPlaylists.append(playlist)
@@ -180,16 +214,22 @@ public final class PlaylistStore {
             }
             try await saveAll()
         } catch {
+            restore(snapshot)
             if existingID != nil {
                 warningMessage = "Could not refresh \(source.displayName). Showing cached data."
             }
             lastErrorDescription = error.localizedDescription
+            try? await saveAll()
         }
     }
 
+}
+
+extension PlaylistStore {
     // MARK: - Favorites
 
     public func toggleFavorite(_ channel: Channel) async {
+        let oldFavoriteIDs = favoriteIDs
         if favoriteIDs.contains(channel.id) {
             favoriteIDs.remove(channel.id)
         } else {
@@ -199,12 +239,65 @@ public final class PlaylistStore {
         do {
             try await savePreferences()
         } catch {
+            favoriteIDs = oldFavoriteIDs
             lastErrorDescription = error.localizedDescription
         }
     }
 
     public func isFavorite(_ channel: Channel) -> Bool {
         favoriteIDs.contains(channel.id)
+    }
+
+    public func toggleFavoriteGroup(title: String) async {
+        let oldFavoriteGroupTitles = favoriteGroupTitles
+        let normalizedTitle = Self.normalizedGroupTitle(title)
+        if favoriteGroupTitles.contains(normalizedTitle) {
+            favoriteGroupTitles.remove(normalizedTitle)
+        } else {
+            favoriteGroupTitles.insert(normalizedTitle)
+        }
+
+        do {
+            try await savePreferences()
+        } catch {
+            favoriteGroupTitles = oldFavoriteGroupTitles
+            lastErrorDescription = error.localizedDescription
+        }
+    }
+
+    public func isFavoriteGroup(title: String) -> Bool {
+        favoriteGroupTitles.contains(Self.normalizedGroupTitle(title))
+    }
+
+    public func recordLastPlayed(_ channel: Channel) async {
+        guard let selectedPlaylistID else { return }
+        let oldPlaylistID = lastPlayedPlaylistID
+        let oldChannelID = lastPlayedChannelID
+        lastPlayedPlaylistID = selectedPlaylistID
+        lastPlayedChannelID = channel.id
+
+        do {
+            try await savePreferences()
+        } catch {
+            lastPlayedPlaylistID = oldPlaylistID
+            lastPlayedChannelID = oldChannelID
+            lastErrorDescription = error.localizedDescription
+        }
+    }
+
+    public func clearLastPlayed() async {
+        let oldPlaylistID = lastPlayedPlaylistID
+        let oldChannelID = lastPlayedChannelID
+        lastPlayedPlaylistID = nil
+        lastPlayedChannelID = nil
+
+        do {
+            try await savePreferences()
+        } catch {
+            lastPlayedPlaylistID = oldPlaylistID
+            lastPlayedChannelID = oldChannelID
+            lastErrorDescription = error.localizedDescription
+        }
     }
 
     // MARK: - Cache
@@ -217,6 +310,9 @@ public final class PlaylistStore {
             configuredSources = []
             selectedPlaylistID = nil
             favoriteIDs = []
+            favoriteGroupTitles = []
+            lastPlayedPlaylistID = nil
+            lastPlayedChannelID = nil
             warningMessage = nil
             lastErrorDescription = nil
         } catch {
@@ -227,8 +323,8 @@ public final class PlaylistStore {
     // MARK: - Persistence
 
     private func saveAll() async throws {
-        try await saveCache()
         try await savePreferences()
+        try await saveCache()
     }
 
     private func saveCache() async throws {
@@ -240,8 +336,83 @@ public final class PlaylistStore {
         let prefs = PlaylistPreferences(
             sources: configuredSources,
             selectedPlaylistID: selectedPlaylistID,
-            favoriteIDs: Array(favoriteIDs).sorted { $0.uuidString < $1.uuidString }
+            favoriteIDs: Array(favoriteIDs).sorted { $0.uuidString < $1.uuidString },
+            favoriteGroupTitles: favoriteGroupTitles.sorted {
+                $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+            },
+            lastPlayedPlaylistID: lastPlayedPlaylistID,
+            lastPlayedChannelID: lastPlayedChannelID
         )
         try await preferencesStore.save(prefs)
     }
+
+    private static func normalizedGroupTitle(_ title: String) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Ungrouped" : trimmed
+    }
+
+    private func migrateChannelReferences(from oldPlaylist: Playlist, to newPlaylist: Playlist) {
+        let newChannelsByIdentity = Dictionary(newPlaylist.channels.map { (Self.channelIdentity($0), $0) }, uniquingKeysWith: { first, _ in first })
+
+        for oldChannel in oldPlaylist.channels where favoriteIDs.remove(oldChannel.id) != nil {
+            if let newChannel = newChannelsByIdentity[Self.channelIdentity(oldChannel)] {
+                favoriteIDs.insert(newChannel.id)
+            }
+        }
+
+        if lastPlayedPlaylistID == oldPlaylist.id,
+           let lastPlayedChannelID,
+           let oldChannel = oldPlaylist.channels.first(where: { $0.id == lastPlayedChannelID }) {
+            self.lastPlayedChannelID = newChannelsByIdentity[Self.channelIdentity(oldChannel)]?.id
+            if self.lastPlayedChannelID == nil {
+                lastPlayedPlaylistID = nil
+            }
+        }
+    }
+
+    private static func channelIdentity(_ channel: Channel) -> String {
+        let tvgID = channel.tvgID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return tvgID.isEmpty ? channel.streamURL.absoluteString : "tvg-id:\(tvgID)"
+    }
+
+    private func snapshot() -> StoreSnapshot {
+        StoreSnapshot(
+            loadedPlaylists: loadedPlaylists,
+            configuredSources: configuredSources,
+            selectedPlaylistID: selectedPlaylistID,
+            selection: selection,
+            searchText: searchText,
+            groupSearchText: groupSearchText,
+            favoriteIDs: favoriteIDs,
+            favoriteGroupTitles: favoriteGroupTitles,
+            lastPlayedPlaylistID: lastPlayedPlaylistID,
+            lastPlayedChannelID: lastPlayedChannelID
+        )
+    }
+
+    private func restore(_ snapshot: StoreSnapshot) {
+        loadedPlaylists = snapshot.loadedPlaylists
+        configuredSources = snapshot.configuredSources
+        selectedPlaylistID = snapshot.selectedPlaylistID
+        selection = snapshot.selection
+        searchText = snapshot.searchText
+        groupSearchText = snapshot.groupSearchText
+        favoriteIDs = snapshot.favoriteIDs
+        favoriteGroupTitles = snapshot.favoriteGroupTitles
+        lastPlayedPlaylistID = snapshot.lastPlayedPlaylistID
+        lastPlayedChannelID = snapshot.lastPlayedChannelID
+    }
+}
+
+private struct StoreSnapshot {
+    let loadedPlaylists: [Playlist]
+    let configuredSources: [PlaylistSource]
+    let selectedPlaylistID: UUID?
+    let selection: PlaylistSelection?
+    let searchText: String
+    let groupSearchText: String
+    let favoriteIDs: Set<UUID>
+    let favoriteGroupTitles: Set<String>
+    let lastPlayedPlaylistID: UUID?
+    let lastPlayedChannelID: UUID?
 }

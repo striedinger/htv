@@ -26,6 +26,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hstriedinger.htv.ios
         PRODUCT_NAME: HTV
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_KEY_CFBundleDisplayName: HTV
         INFOPLIST_KEY_UILaunchScreen_Generation: true
@@ -33,12 +34,15 @@ targets:
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: true
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
+        INFOPLIST_KEY_UIBackgroundModes: [audio]
     info:
       path: AppleApp/Sources/iOS/Info.plist
       properties:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
+        UIBackgroundModes:
+          - audio
   HTVtvOS:
     type: application
     platform: tvOS
@@ -54,6 +58,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hstriedinger.htv.tvos
         PRODUCT_NAME: HTV
+        ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
         GENERATE_INFOPLIST_FILE: true
         INFOPLIST_KEY_CFBundleDisplayName: HTV
         INFOPLIST_KEY_UILaunchScreen_Generation: true
