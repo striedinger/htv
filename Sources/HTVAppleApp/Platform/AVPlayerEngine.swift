@@ -1,7 +1,7 @@
-import AVKit
 import AVFoundation
-import MediaPlayer
+import AVKit
 import HTVCore
+import MediaPlayer
 
 @MainActor
 public final class AVPlayerEngine: PlayerEngine {
@@ -16,8 +16,8 @@ public final class AVPlayerEngine: PlayerEngine {
 
     public func play(channel: Channel) {
         #if os(iOS) || os(tvOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        try? AVAudioSession.sharedInstance().setActive(true)
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+            try? AVAudioSession.sharedInstance().setActive(true)
         #endif
 
         cancelCurrentItemLoading()
@@ -26,10 +26,10 @@ public final class AVPlayerEngine: PlayerEngine {
         let playerItem = AVPlayerItem(asset: asset)
         playerItem.preferredForwardBufferDuration = 20
         #if os(iOS) || os(tvOS)
-        playerItem.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+            playerItem.canUseNetworkResourcesForLiveStreamingWhilePaused = true
         #endif
         #if os(iOS) || os(tvOS)
-        playerItem.externalMetadata = metadataItems(for: channel)
+            playerItem.externalMetadata = metadataItems(for: channel)
         #endif
         player.replaceCurrentItem(with: playerItem)
         player.automaticallyWaitsToMinimizeStalling = true
@@ -75,7 +75,7 @@ public final class AVPlayerEngine: PlayerEngine {
             MPMediaItemPropertyTitle: channel.name,
             MPMediaItemPropertyArtist: channel.normalizedGroupTitle,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
-            MPNowPlayingInfoPropertyIsLiveStream: true
+            MPNowPlayingInfoPropertyIsLiveStream: true,
         ]
 
         if let tvgName = channel.tvgName, !tvgName.isEmpty {

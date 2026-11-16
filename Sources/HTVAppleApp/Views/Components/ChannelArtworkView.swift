@@ -1,10 +1,11 @@
-import SwiftUI
-import Kingfisher
 import HTVCore
+import Kingfisher
+import SwiftUI
 
 public struct ChannelArtworkView: View {
     private let channel: Channel
     private let size: CGFloat
+    @Environment(\.displayScale) private var displayScale
 
     public init(channel: Channel, size: CGFloat = 80) {
         self.channel = channel
@@ -16,6 +17,9 @@ public struct ChannelArtworkView: View {
             if let logoURL = channel.logoURL {
                 KFImage(logoURL)
                     .placeholder { placeholder }
+                    .downsampling(size: CGSize(width: size, height: size))
+                    .scaleFactor(displayScale)
+                    .cacheOriginalImage()
                     .cancelOnDisappear(true)
                     .resizable()
                     .scaledToFill()
@@ -25,6 +29,7 @@ public struct ChannelArtworkView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .accessibilityHidden(true)
     }
 
     private var placeholder: some View {

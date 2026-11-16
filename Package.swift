@@ -7,7 +7,7 @@ let package = Package(
     platforms: [
         .iOS(.v26),
         .tvOS(.v26),
-        .macOS(.v26)
+        .macOS(.v26),
     ],
     products: [
         .library(
@@ -17,17 +17,17 @@ let package = Package(
         .library(
             name: "HTVAppleShared",
             targets: ["HTVAppleShared"]
-        )
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/omaralbeik/M3UKit.git", from: "0.8.1"),
-        .package(url: "https://github.com/onevcat/Kingfisher.git", from: "7.12.0")
+        .package(url: "https://github.com/onevcat/Kingfisher.git", from: "8.16.0"),
     ],
     targets: [
         .target(
             name: "HTVCore",
             dependencies: [
-                .product(name: "M3UKit", package: "M3UKit")
+                .product(name: "M3UKit", package: "M3UKit"),
             ],
             path: "Sources/HTVCore"
         ),
@@ -35,7 +35,7 @@ let package = Package(
             name: "HTVAppleShared",
             dependencies: [
                 "HTVCore",
-                .product(name: "Kingfisher", package: "Kingfisher")
+                .product(name: "Kingfisher", package: "Kingfisher"),
             ],
             path: "Sources/HTVAppleApp"
         ),
@@ -43,6 +43,6 @@ let package = Package(
             name: "HTVCoreTests",
             dependencies: ["HTVCore", "HTVAppleShared"],
             path: "Tests/HTVCoreTests"
-        )
+        ),
     ]
 )

@@ -14,8 +14,6 @@ extension PlayerViewModel {
             for: item,
             reason: reason,
             delay: .seconds(30),
-            shouldReconnectReadyItem: false,
-            ignoresUserPaused: false,
             priority: .soft
         )
     }
@@ -47,17 +45,16 @@ extension PlayerViewModel {
         for item: AVPlayerItem,
         reason: String,
         delay: Duration,
-        shouldReconnectReadyItem: Bool,
-        ignoresUserPaused: Bool,
         priority: RecoveryPriority
     ) {
         guard let player = avPlayerEngine?.player,
               let channel = currentChannel,
-              ignoresUserPaused || !isUserPaused,
+              priority.ignoresUserPaused || !isUserPaused,
               recoveryAttempts < Self.maxRecoveryAttempts else { return }
 
         if let pendingRecoveryPriority,
-           pendingRecoveryPriority.rawValue >= priority.rawValue {
+           pendingRecoveryPriority.rawValue >= priority.rawValue
+        {
             Self.logger.info(
                 """
                 Skip recovery reason=\(reason, privacy: .public) \
@@ -91,27 +88,11 @@ extension PlayerViewModel {
                     self?.pendingRecoveryPriority = nil
                 }
 
-                guard let item,
-                      let player else {
-                    Self.logger.warning("Recovery aborted: item/player deallocated")
+                guard let self, let item, let player else {
+                    Self.logger.warning("Recovery aborted: model/item/player deallocated")
                     return
                 }
-
-                guard let self,
-                      self.currentChannel?.id == channelID,
-                      ignoresUserPaused || !self.isUserPaused,
-                      player.currentItem === item,
-                      item.status == .failed ||
-                      shouldReconnectReadyItem && (item.status != .readyToPlay || player.timeControlStatus != .playing) else {
-                    Self.logger.info(
-                        """
-                        Recovery skipped at fire itemStatus=\(item.status.rawValue, privacy: .public) \
-                        timeControl=\(player.timeControlStatus.rawValue, privacy: .public) \
-                        userPaused=\(self?.isUserPaused ?? false, privacy: .public)
-                        """
-                    )
-                    return
-                }
+                guard self.recoveryIsStillNeeded(item: item, player: player, channelID: channelID, priority: priority) else { return }
 
                 self.errorMessage = "\(reason). Reconnecting \(attempt)/\(Self.maxRecoveryAttempts)..."
                 self.recoveryAttempts = attempt
@@ -122,6 +103,24 @@ extension PlayerViewModel {
                 self.observePlayback()
             }
         }
+    }
+
+    private func recoveryIsStillNeeded(item: AVPlayerItem, player: AVPlayer, channelID: UUID, priority: RecoveryPriority) -> Bool {
+        let isNeeded = currentChannel?.id == channelID
+            && (priority.ignoresUserPaused || !isUserPaused)
+            && player.currentItem === item
+            && (item.status == .failed
+                || priority.reconnectsReadyItem && (item.status != .readyToPlay || player.timeControlStatus != .playing))
+        if !isNeeded {
+            Self.logger.info(
+                """
+                Recovery skipped at fire itemStatus=\(item.status.rawValue, privacy: .public) \
+                timeControl=\(player.timeControlStatus.rawValue, privacy: .public) \
+                userPaused=\(self.isUserPaused, privacy: .public)
+                """
+            )
+        }
+        return isNeeded
     }
 
     func scheduleRecoveryIfAllowed(for item: AVPlayerItem, reason: String, delay: Duration) {
@@ -135,8 +134,6 @@ extension PlayerViewModel {
             for: item,
             reason: reason,
             delay: delay,
-            shouldReconnectReadyItem: true,
-            ignoresUserPaused: true,
             priority: .fatal
         )
     }
@@ -195,4 +192,12 @@ enum RecoveryPriority: Int {
     case soft = 0
     case hard = 1
     case fatal = 2
+
+    var reconnectsReadyItem: Bool {
+        self != .soft
+    }
+
+    var ignoresUserPaused: Bool {
+        self == .fatal
+    }
 }

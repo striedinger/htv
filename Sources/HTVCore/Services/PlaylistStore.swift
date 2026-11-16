@@ -21,6 +21,8 @@ public final class PlaylistStore {
 
     // MARK: - Private
 
+    public static let stalenessInterval: TimeInterval = 12 * 60 * 60
+
     private var configuredSources: [PlaylistSource] = []
     private let loader: any PlaylistLoading
     private let cacheStore: any PlaylistCacheStoring
@@ -68,8 +70,8 @@ public final class PlaylistStore {
 
         if loadedPlaylists.isEmpty, configuredSources.isEmpty {
             await addPlaylist(from: .demo)
-        } else if loadedPlaylists.isEmpty {
-            await refreshAll()
+        } else {
+            await refreshStaleSources()
         }
     }
 
@@ -111,14 +113,27 @@ public final class PlaylistStore {
 
     @discardableResult
     public func addPlaylist(from source: PlaylistSource, customName: String? = nil) async -> Bool {
-        let snapshot = snapshot()
+        guard !configuredSources.contains(where: { $0.id == source.id }) else {
+            lastErrorDescription = "This playlist has already been added."
+            return false
+        }
+
         isLoading = true
         warningMessage = nil
         lastErrorDescription = nil
         defer { isLoading = false }
 
+        var playlist: Playlist
         do {
-            var playlist = try await loader.loadPlaylist(from: source)
+            playlist = try await loader.loadPlaylist(from: source)
+        } catch {
+            lastErrorDescription = error.localizedDescription
+            return false
+        }
+
+        // Snapshot after the network load so edits made while it was in flight are not rolled back.
+        let snapshot = snapshot()
+        do {
             playlist.id = UUID()
             playlist.sourceID = source.id
             if let name = customName, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -183,11 +198,27 @@ public final class PlaylistStore {
     }
 
     public func refreshAll() async {
+        await refresh(configuredSources)
+    }
+
+    /// Refreshes sources whose cached playlist is missing or older than `stalenessInterval`, so long-lived
+    /// sessions (especially on Apple TV) pick up provider changes without a manual refresh.
+    public func refreshStaleSources(now: Date = .now) async {
+        guard !isLoading else { return }
+        let staleSources = configuredSources.filter { source in
+            guard let playlist = loadedPlaylists.first(where: { $0.sourceID == source.id }) else { return true }
+            return now.timeIntervalSince(playlist.loadedAt) > Self.stalenessInterval
+        }
+        guard !staleSources.isEmpty else { return }
+        await refresh(staleSources)
+    }
+
+    private func refresh(_ sources: [PlaylistSource]) async {
         isLoading = true
         warningMessage = nil
         lastErrorDescription = nil
 
-        for source in configuredSources {
+        for source in sources {
             let existingID = loadedPlaylists.first { $0.sourceID == source.id }?.id
             await refreshPlaylist(source: source, existingID: existingID)
         }
@@ -196,9 +227,19 @@ public final class PlaylistStore {
     }
 
     private func refreshPlaylist(source: PlaylistSource, existingID: UUID?) async {
+        var playlist: Playlist
+        do {
+            playlist = try await loader.loadPlaylist(from: source)
+        } catch {
+            if existingID != nil {
+                warningMessage = "Could not refresh \(source.displayName). Showing cached data."
+            }
+            lastErrorDescription = error.localizedDescription
+            return
+        }
+
         let snapshot = snapshot()
         do {
-            var playlist = try await loader.loadPlaylist(from: source)
             playlist.sourceID = source.id
             if let existingID {
                 playlist.id = existingID
@@ -215,14 +256,10 @@ public final class PlaylistStore {
             try await saveAll()
         } catch {
             restore(snapshot)
-            if existingID != nil {
-                warningMessage = "Could not refresh \(source.displayName). Showing cached data."
-            }
             lastErrorDescription = error.localizedDescription
             try? await saveAll()
         }
     }
-
 }
 
 extension PlaylistStore {
@@ -313,6 +350,9 @@ extension PlaylistStore {
             favoriteGroupTitles = []
             lastPlayedPlaylistID = nil
             lastPlayedChannelID = nil
+            selection = nil
+            searchText = ""
+            groupSearchText = ""
             warningMessage = nil
             lastErrorDescription = nil
         } catch {
@@ -362,7 +402,8 @@ extension PlaylistStore {
 
         if lastPlayedPlaylistID == oldPlaylist.id,
            let lastPlayedChannelID,
-           let oldChannel = oldPlaylist.channels.first(where: { $0.id == lastPlayedChannelID }) {
+           let oldChannel = oldPlaylist.channels.first(where: { $0.id == lastPlayedChannelID })
+        {
             self.lastPlayedChannelID = newChannelsByIdentity[Self.channelIdentity(oldChannel)]?.id
             if self.lastPlayedChannelID == nil {
                 lastPlayedPlaylistID = nil
@@ -381,8 +422,6 @@ extension PlaylistStore {
             configuredSources: configuredSources,
             selectedPlaylistID: selectedPlaylistID,
             selection: selection,
-            searchText: searchText,
-            groupSearchText: groupSearchText,
             favoriteIDs: favoriteIDs,
             favoriteGroupTitles: favoriteGroupTitles,
             lastPlayedPlaylistID: lastPlayedPlaylistID,
@@ -395,8 +434,6 @@ extension PlaylistStore {
         configuredSources = snapshot.configuredSources
         selectedPlaylistID = snapshot.selectedPlaylistID
         selection = snapshot.selection
-        searchText = snapshot.searchText
-        groupSearchText = snapshot.groupSearchText
         favoriteIDs = snapshot.favoriteIDs
         favoriteGroupTitles = snapshot.favoriteGroupTitles
         lastPlayedPlaylistID = snapshot.lastPlayedPlaylistID
@@ -409,8 +446,6 @@ private struct StoreSnapshot {
     let configuredSources: [PlaylistSource]
     let selectedPlaylistID: UUID?
     let selection: PlaylistSelection?
-    let searchText: String
-    let groupSearchText: String
     let favoriteIDs: Set<UUID>
     let favoriteGroupTitles: Set<String>
     let lastPlayedPlaylistID: UUID?

@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
-import Security
 import HTVCore
+import Security
 
 public actor EncryptedJSONPlaylistCacheStore: PlaylistCacheStoring {
     private let fileURL: URL
@@ -145,7 +145,9 @@ public actor SecureStorageKeyStore {
         ]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
+        if status == errSecItemNotFound {
+            return nil
+        }
         guard status == errSecSuccess, let data = result as? Data else {
             throw SecureStorageError.keychain(status)
         }

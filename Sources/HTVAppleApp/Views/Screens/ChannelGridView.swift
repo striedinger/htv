@@ -1,5 +1,5 @@
-import SwiftUI
 import HTVCore
+import SwiftUI
 
 public struct ChannelListView: View {
     @Bindable private var store: PlaylistStore
@@ -26,13 +26,12 @@ public struct ChannelListView: View {
     }
 
     #if os(tvOS)
-    @FocusState private var focusedChannelID: UUID?
+        @FocusState private var focusedChannelID: UUID?
     #endif
 
     public var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                #if os(tvOS)
+        List {
+            #if os(tvOS)
                 HStack(spacing: 16) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
@@ -46,22 +45,22 @@ public struct ChannelListView: View {
                         }
                     }
                 }
-                #endif
+            #endif
 
-                if isFiltering && allFiltered.isEmpty {
-                    ProgressView()
+            if isFiltering, allFiltered.isEmpty {
+                ProgressView()
+            }
+
+            ForEach(displayedChannels) { channel in
+                Button { onPlay(channel, allFiltered) } label: {
+                    ChannelRow(
+                        channel: channel,
+                        isFavorite: store.favoriteIDs.contains(channel.id),
+                        isFocused: isFocused(channel)
+                    )
                 }
-
-                ForEach(displayedChannels) { channel in
-                    Button { onPlay(channel, allFiltered) } label: {
-                        ChannelRow(
-                            channel: channel,
-                            isFavorite: store.favoriteIDs.contains(channel.id),
-                            isFocused: isFocused(channel)
-                        )
-                    }
-                    .id(channel.id)
-                    #if os(tvOS)
+                .id(channel.id)
+                #if os(tvOS)
                     .focused($focusedChannelID, equals: channel.id)
                     .contextMenu {
                         Button {
@@ -77,7 +76,7 @@ public struct ChannelListView: View {
                             )
                         }
                     }
-                    #else
+                #else
                     .focusable()
                     .swipeActions(edge: .trailing) {
                         Button {
@@ -90,39 +89,32 @@ public struct ChannelListView: View {
                         }
                         .tint(store.favoriteIDs.contains(channel.id) ? .gray : .red)
                     }
-                    #endif
-                }
+                #endif
+            }
 
-                if visibleCount < allFiltered.count {
-                    Color.clear
-                        .frame(height: 1)
-                        .onAppear {
-                            visibleCount += Self.pageSize
-                        }
-                }
-            }
-            .listStyle(.plain)
-            .scrollIndicators(.visible)
-            #if os(iOS)
-            .searchable(text: $store.searchText, prompt: "Search channels")
-            #if DEBUG
-            .background(SearchActivityLogger(name: "Channel"))
-            #endif
-            #endif
-            #if os(tvOS)
-            .focusSection()
-            .contentMargins(.top, 20, for: .scrollContent)
-            .onChange(of: focusedChannelID) {
-                if let id = focusedChannelID {
-                    withAnimation {
-                        proxy.scrollTo(id, anchor: .center)
+            if visibleCount < allFiltered.count {
+                Color.clear
+                    .frame(height: 1)
+                    .onAppear {
+                        visibleCount += Self.pageSize
                     }
-                }
             }
-            #endif
         }
+        .listStyle(.plain)
+        .scrollIndicators(.visible)
+        .overlay {
+            if !isFiltering, allFiltered.isEmpty {
+                emptyState
+            }
+        }
+        #if os(iOS)
+        .searchable(text: $store.searchText, prompt: "Search channels")
+        #endif
+        #if os(tvOS)
+        .focusSection()
+        .contentMargins(.top, 20, for: .scrollContent)
+        #endif
         .onChange(of: store.searchText) { _, newValue in
-            PerformanceLog.event("Channel search changed count=\(newValue.count)")
             debounceTask?.cancel()
             if newValue.isEmpty {
                 scheduleRefilter(search: "")
@@ -139,7 +131,6 @@ public struct ChannelListView: View {
         .onChange(of: store.favoriteIDs) { scheduleRefilter(search: debouncedSearch) }
         .onChange(of: store.favoriteGroupTitles) { scheduleRefilter(search: debouncedSearch) }
         .onAppear {
-            PerformanceLog.event("Channel list appeared")
             scheduleRefilter(search: store.searchText)
         }
         .onDisappear {
@@ -149,9 +140,6 @@ public struct ChannelListView: View {
     }
 
     private func scheduleRefilter(search: String) {
-        let query = search.htvSearchQuery
-        logSearchDiagnostics(raw: search, query: query)
-        PerformanceLog.event("Channel filter scheduled empty=\(query.isEmpty)")
         debouncedSearch = search
         visibleCount = Self.pageSize
         filterTask?.cancel()
@@ -183,66 +171,46 @@ public struct ChannelListView: View {
             guard !Task.isCancelled else { return }
             allFiltered = channels
             isFiltering = false
-            PerformanceLog.event("Channel filter finished count=\(channels.count)")
-            if !query.isEmpty, channels.isEmpty {
-                Self.logNoChannelMatches(
-                    query: query,
-                    baseCount: playlist.channels(
-                        in: selection,
-                        favoriteIDs: favoriteIDs,
-                        favoriteGroupTitles: favoriteGroupTitles
-                    ).count
+        }
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        if !debouncedSearch.htvSearchQuery.isEmpty {
+            ContentUnavailableView.search(text: debouncedSearch)
+        } else {
+            switch selection {
+            case .favorites:
+                ContentUnavailableView(
+                    "No Favorite Channels",
+                    systemImage: "heart",
+                    description: Text(favoriteHint)
                 )
+            case .favoriteGroups:
+                ContentUnavailableView(
+                    "No Favorite Groups",
+                    systemImage: "star",
+                    description: Text("Favorite a group from the Groups list to see its channels here.")
+                )
+            case .all, .group:
+                ContentUnavailableView("No Channels", systemImage: "tv")
             }
         }
     }
 
-    private func logSearchDiagnostics(raw: String, query: String) {
-        #if DEBUG
-        PerformanceLog.event(
-            """
-            Channel search diagnostic rawCount=\(raw.count) queryCount=\(query.count) \
-            hidden=\(Self.hasHiddenInputScalars(raw)) rawScalars=\(Self.scalarHex(raw)) query=\(Self.debugSearchText(query))
-            """
-        )
+    private var favoriteHint: String {
+        #if os(tvOS)
+            "Press and hold a channel to add it to your favorites."
+        #else
+            "Swipe left on a channel to add it to your favorites."
         #endif
-    }
-
-    private static func logNoChannelMatches(query: String, baseCount: Int) {
-        #if DEBUG
-        PerformanceLog.event(
-            """
-            Channel search zero matches query=\(debugSearchText(query)) \
-            queryScalars=\(scalarHex(query)) searchedChannels=\(baseCount)
-            """
-        )
-        #endif
-    }
-
-    private static func scalarHex(_ text: String) -> String {
-        text.unicodeScalars.prefix(48).map { scalar in
-            String(format: "U+%04X", scalar.value)
-        }.joined(separator: ",")
-    }
-
-    private static func debugSearchText(_ text: String) -> String {
-        text
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
-            .replacingOccurrences(of: "\t", with: "\\t")
-    }
-
-    private static func hasHiddenInputScalars(_ text: String) -> Bool {
-        text.unicodeScalars.contains { scalar in
-            scalar.value == 0xFFFC || scalar.value == 0x200B || scalar.value == 0x200C || scalar.value == 0x200D || scalar.value == 0xFEFF
-        }
     }
 
     private func isFocused(_ channel: Channel) -> Bool {
         #if os(tvOS)
-        focusedChannelID == channel.id
+            focusedChannelID == channel.id
         #else
-        false
+            false
         #endif
     }
 }
@@ -254,9 +222,9 @@ private struct ChannelRow: View {
 
     private var artworkSize: CGFloat {
         #if os(tvOS)
-        64
+            64
         #else
-        40
+            40
         #endif
     }
 
@@ -282,6 +250,7 @@ private struct ChannelRow: View {
                 Image(systemName: "heart.fill")
                     .font(tvValue(.body, ios: .caption))
                     .foregroundStyle(.red)
+                    .accessibilityLabel("Favorite")
             }
         }
         .padding(.vertical, tvValue(8, ios: 0))
@@ -289,11 +258,11 @@ private struct ChannelRow: View {
         .contentShape(Rectangle())
     }
 
-    private func tvValue<T>(_ tv: T, ios: T) -> T {
+    private func tvValue<T>(_ tvOS: T, ios: T) -> T {
         #if os(tvOS)
-        tv
+            tvOS
         #else
-        ios
+            ios
         #endif
     }
 }

@@ -1,11 +1,12 @@
-import SwiftUI
 import HTVCore
+import SwiftUI
 
 public struct HTVRootView: View {
     @State private var store: PlaylistStore
     @State private var playerViewModel: PlayerViewModel
     @State private var isShowingSettings = false
     @State private var navigationPath: [HTVNavigationRoute] = []
+    @Environment(\.scenePhase) private var scenePhase
 
     public init(
         store: PlaylistStore = PlaylistStore(
@@ -32,28 +33,29 @@ public struct HTVRootView: View {
                 onResumeChannel: play,
                 onShowGroups: { navigationPath.append(.groups) }
             )
-                .navigationTitle("HTV")
-                .toolbar {
-                    if store.isLoading {
-                        ToolbarItem(placement: .automatic) {
-                            ProgressView()
-                        }
+            .navigationTitle("HTV")
+            .toolbar {
+                if store.isLoading {
+                    ToolbarItem(placement: .automatic) {
+                        ProgressView()
                     }
                 }
-                .navigationDestination(for: HTVNavigationRoute.self) { route in
-                    destination(for: route)
-                }
-                #if os(tvOS)
-                .navigationDestination(isPresented: $isShowingSettings) {
-                    PlaylistSettingsView(store: store)
-                }
-                #endif
+            }
+            .navigationDestination(for: HTVNavigationRoute.self) { route in
+                destination(for: route)
+            }
+            #if os(tvOS)
+            .navigationDestination(isPresented: $isShowingSettings) {
+                PlaylistSettingsView(store: store)
+            }
+            #endif
         }
         .task {
             await store.bootstrap()
         }
-        .onChange(of: navigationPath) { _, newValue in
-            PerformanceLog.event("Navigation path \(newValue)")
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await store.refreshStaleSources() }
         }
         #if !os(tvOS)
         .sheet(isPresented: $isShowingSettings) {
@@ -63,7 +65,11 @@ public struct HTVRootView: View {
         #if os(tvOS)
         .fullScreenCover(isPresented: Binding(
             get: { playerViewModel.isPresentingPlayer },
-            set: { if !$0 { playerViewModel.stop() } }
+            set: {
+                if !$0 {
+                    playerViewModel.stop()
+                }
+            }
         )) {
             TVPlayerPresenter(playerViewModel: playerViewModel)
                 .ignoresSafeArea()
@@ -71,10 +77,7 @@ public struct HTVRootView: View {
         #else
         .background {
             #if os(iOS)
-            NativePlayerPresenter(playerViewModel: playerViewModel)
-            #if DEBUG
-            KeyboardDiagnosticsView()
-            #endif
+                NativePlayerPresenter(playerViewModel: playerViewModel)
             #endif
         }
         #endif
@@ -102,30 +105,26 @@ public struct HTVRootView: View {
     @ToolbarContentBuilder
     private var refreshToolbarItem: some ToolbarContent {
         ToolbarItem(placement: refreshToolbarPlacement) {
-            Button {
+            Button("Refresh Playlist", systemImage: "arrow.clockwise") {
                 Task { await store.refreshSelected() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
             }
-            .accessibilityLabel("Refresh Playlist")
             .help("Refresh Playlist")
             .disabled(store.isLoading)
             #if os(iOS)
-            .keyboardShortcut("r", modifiers: .command)
+                .keyboardShortcut("r", modifiers: .command)
             #endif
         }
     }
 
     private var refreshToolbarPlacement: ToolbarItemPlacement {
         #if os(iOS)
-        .topBarTrailing
+            .topBarTrailing
         #else
-        .automatic
+            .automatic
         #endif
     }
 
     private func openChannels(_ selection: PlaylistSelection) {
-        PerformanceLog.event("Open channels selection=\(selection)")
         navigationPath.append(.channels(selection))
     }
 
@@ -134,16 +133,7 @@ public struct HTVRootView: View {
     }
 }
 
-private enum HTVNavigationRoute: Hashable, CustomStringConvertible {
+private enum HTVNavigationRoute: Hashable {
     case groups
     case channels(PlaylistSelection)
-
-    var description: String {
-        switch self {
-        case .groups:
-            "groups"
-        case let .channels(selection):
-            "channels(\(selection))"
-        }
-    }
 }

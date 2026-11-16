@@ -60,10 +60,10 @@ public struct PlaylistSource: Identifiable, Codable, Hashable, Sendable {
 
     public var displayName: String {
         switch kind {
-        case .demo: return "Demo"
-        case .remote: return value.flatMap({ URL(string: $0)?.host }) ?? "M3U Playlist"
-        case .pasted: return "Pasted Playlist"
-        case .xtream: return xtreamCredentials?.server ?? "Xtream"
+        case .demo: "Demo"
+        case .remote: value.flatMap { URL(string: $0)?.host } ?? "M3U Playlist"
+        case .pasted: "Pasted Playlist"
+        case .xtream: xtreamCredentials?.server ?? "Xtream"
         }
     }
 }
@@ -77,7 +77,9 @@ public struct ChannelGroup: Identifiable, Codable, Hashable, Sendable {
         self.channels = channels
     }
 
-    public var id: String { title }
+    public var id: String {
+        title
+    }
 }
 
 public struct ChannelGroupSummary: Identifiable, Codable, Hashable, Sendable {
@@ -89,7 +91,9 @@ public struct ChannelGroupSummary: Identifiable, Codable, Hashable, Sendable {
         self.count = count
     }
 
-    public var id: String { title }
+    public var id: String {
+        title
+    }
 }
 
 public enum PlaylistSelection: Hashable, Sendable {
@@ -106,7 +110,7 @@ public struct Playlist: Identifiable, Hashable, Sendable {
     public var sourceID: UUID?
     public var loadedAt: Date
     public var originalURL: URL?
-    public var channels: [Channel]
+    public private(set) var channels: [Channel]
 
     // Derived — not encoded
     public private(set) var groups: [ChannelGroup]
@@ -133,11 +137,11 @@ public struct Playlist: Identifiable, Hashable, Sendable {
         self.channels = sorted
 
         let grouped = Dictionary(grouping: sorted) { $0.normalizedGroupTitle }
-        self.channelsByGroup = grouped
-        self.groups = grouped
+        channelsByGroup = grouped
+        groups = grouped
             .map { ChannelGroup(title: $0.key, channels: $0.value) }
             .sorted { $0.title.lowercased() < $1.title.lowercased() }
-        self.groupSummaries = groups.map { ChannelGroupSummary(title: $0.title, count: $0.channels.count) }
+        groupSummaries = groups.map { ChannelGroupSummary(title: $0.title, count: $0.channels.count) }
     }
 
     public func channels(
@@ -146,17 +150,15 @@ public struct Playlist: Identifiable, Hashable, Sendable {
         favoriteIDs: Set<UUID> = [],
         favoriteGroupTitles: Set<String> = []
     ) -> [Channel] {
-        let baseChannels: [Channel]
-
-        switch selection {
+        let baseChannels: [Channel] = switch selection {
         case .all:
-            baseChannels = channels
+            channels
         case .favorites:
-            baseChannels = channels.filter { !Task.isCancelled && favoriteIDs.contains($0.id) }
+            channels.filter { !Task.isCancelled && favoriteIDs.contains($0.id) }
         case .favoriteGroups:
-            baseChannels = channels.filter { !Task.isCancelled && favoriteGroupTitles.contains($0.normalizedGroupTitle) }
+            channels.filter { !Task.isCancelled && favoriteGroupTitles.contains($0.normalizedGroupTitle) }
         case let .group(groupTitle):
-            baseChannels = channelsByGroup[groupTitle] ?? []
+            channelsByGroup[groupTitle] ?? []
         }
 
         let query = searchText.htvSearchQuery
@@ -173,14 +175,14 @@ extension Playlist: Codable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(
-            id: try container.decode(UUID.self, forKey: .id),
-            title: try container.decode(String.self, forKey: .title),
-            source: try container.decode(PlaylistSource.self, forKey: .source),
-            sourceID: try container.decodeIfPresent(UUID.self, forKey: .sourceID),
-            loadedAt: try container.decode(Date.self, forKey: .loadedAt),
-            originalURL: try container.decodeIfPresent(URL.self, forKey: .originalURL),
-            channels: try container.decode([Channel].self, forKey: .channels)
+        try self.init(
+            id: container.decode(UUID.self, forKey: .id),
+            title: container.decode(String.self, forKey: .title),
+            source: container.decode(PlaylistSource.self, forKey: .source),
+            sourceID: container.decodeIfPresent(UUID.self, forKey: .sourceID),
+            loadedAt: container.decode(Date.self, forKey: .loadedAt),
+            originalURL: container.decodeIfPresent(URL.self, forKey: .originalURL),
+            channels: container.decode([Channel].self, forKey: .channels)
         )
     }
 }

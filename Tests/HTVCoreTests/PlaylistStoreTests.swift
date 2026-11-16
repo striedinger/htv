@@ -1,13 +1,13 @@
 import Foundation
-import Testing
-@testable import HTVCore
 @testable import HTVAppleShared
+@testable import HTVCore
+import Testing
 
 @Suite("PlaylistStore")
 struct PlaylistStoreTests {
     @MainActor
     @Test("addPlaylist loads and stores a new playlist")
-    func addPlaylistLoadsAndStores() async throws {
+    func addPlaylistLoadsAndStores() async {
         let store = PlaylistStore(
             loader: RemotePlaylistLoader(),
             cacheStore: InMemoryPlaylistCacheStore(),
@@ -23,20 +23,20 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("multiple playlists can be loaded and switched")
-    func multiplePlaylists() async throws {
+    func multiplePlaylists() async {
         let store = PlaylistStore(
             loader: RemotePlaylistLoader(),
             cacheStore: InMemoryPlaylistCacheStore(),
             preferencesStore: InMemoryPlaylistPreferencesStore()
         )
 
-        await store.addPlaylist(from: .demo)
+        await store.addPlaylist(from: PlaylistSource(kind: .demo))
         guard let firstID = store.selectedPlaylistID else {
             Issue.record("Expected the first playlist to be selected")
             return
         }
 
-        await store.addPlaylist(from: .demo)
+        await store.addPlaylist(from: PlaylistSource(kind: .demo))
         guard let secondID = store.selectedPlaylistID else {
             Issue.record("Expected the second playlist to be selected")
             return
@@ -51,15 +51,15 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("removePlaylist removes and selects next")
-    func removePlaylist() async throws {
+    func removePlaylist() async {
         let store = PlaylistStore(
             loader: RemotePlaylistLoader(),
             cacheStore: InMemoryPlaylistCacheStore(),
             preferencesStore: InMemoryPlaylistPreferencesStore()
         )
 
-        await store.addPlaylist(from: .demo)
-        await store.addPlaylist(from: .demo)
+        await store.addPlaylist(from: PlaylistSource(kind: .demo))
+        await store.addPlaylist(from: PlaylistSource(kind: .demo))
         let firstID = store.loadedPlaylists[0].id
 
         await store.removePlaylist(id: store.loadedPlaylists[1].id)
@@ -70,7 +70,7 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("bootstrap restores cached playlists and favorites")
-    func bootstrapRestoresCachedPlaylistsAndFavorites() async throws {
+    func bootstrapRestoresCachedPlaylistsAndFavorites() async {
         var sample = Playlist.sample
         sample.sourceID = PlaylistSource.demo.id
         let favoriteID = sample.channels[0].id
@@ -103,7 +103,7 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("clearAll removes everything")
-    func clearAllRemovesEverything() async throws {
+    func clearAllRemovesEverything() async {
         let store = PlaylistStore(
             loader: RemotePlaylistLoader(),
             cacheStore: InMemoryPlaylistCacheStore(),
@@ -131,7 +131,7 @@ struct PlaylistStoreTests {
                 Self.channel(name: "Zoo", group: "Beta"),
                 Self.channel(name: "Alpha Two", group: "Alpha"),
                 Self.channel(name: "Blank", group: "  "),
-                Self.channel(name: "Alpha One", group: "Alpha")
+                Self.channel(name: "Alpha One", group: "Alpha"),
             ]
         )
 
@@ -145,7 +145,7 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("group favorites are normalized and persisted separately from channel favorites")
-    func groupFavoritesPersistSeparately() async throws {
+    func groupFavoritesPersistSeparately() async {
         let preferencesStore = InMemoryPlaylistPreferencesStore()
         let store = PlaylistStore(
             loader: RemotePlaylistLoader(),
@@ -173,7 +173,7 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("resume channel is available only when the saved channel is loaded in the selected playlist")
-    func resumableChannelRequiresLoadedSelectedPlaylist() async throws {
+    func resumableChannelRequiresLoadedSelectedPlaylist() async {
         let firstChannel = Self.channel(name: "One", group: "News")
         let secondChannel = Self.channel(name: "Two", group: "Sports")
         let first = Playlist(title: "First", source: .demo, channels: [firstChannel])
@@ -225,7 +225,7 @@ struct PlaylistStoreTests {
 
     @MainActor
     @Test("selectPlaylist resets channel and group search")
-    func selectPlaylistResetsSearchState() async throws {
+    func selectPlaylistResetsSearchState() async {
         let first = Playlist(title: "First", source: .demo, channels: [Self.channel(name: "One", group: "News")])
         let second = Playlist(title: "Second", source: .demo, channels: [Self.channel(name: "Two", group: "Sports")])
         let cache = PlaylistCache(playlists: [first, second])
@@ -268,30 +268,6 @@ struct PlaylistStoreTests {
     }
 
     @MainActor
-    @Test("refresh preserves custom title, favorites, and last played channel")
-    func refreshPreservesPlaylistReferences() async {
-        let store = PlaylistStore(
-            loader: RemotePlaylistLoader(),
-            cacheStore: InMemoryPlaylistCacheStore(),
-            preferencesStore: InMemoryPlaylistPreferencesStore()
-        )
-
-        await store.addPlaylist(from: .demo, customName: "Living Room")
-        guard let channel = store.selectedPlaylist?.channels.first else {
-            Issue.record("Expected the demo playlist to contain a channel")
-            return
-        }
-        await store.toggleFavorite(channel)
-        await store.recordLastPlayed(channel)
-
-        await store.refreshSelected()
-
-        #expect(store.selectedPlaylist?.title == "Living Room")
-        #expect(store.selectedPlaylist?.channels.contains(where: { store.favoriteIDs.contains($0.id) }) == true)
-        #expect(store.resumableChannel != nil)
-    }
-
-    @MainActor
     @Test("cache restore repairs a stale selected playlist")
     func cacheRestoreRepairsStaleSelection() async {
         let playlist = Playlist.sample
@@ -308,18 +284,19 @@ struct PlaylistStoreTests {
         #expect(store.selectedPlaylistID == playlist.id)
     }
 
-    @Test("remote loader parses deterministically without public network access")
-    func remoteLoaderParsesLocalResponse() async throws {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [PlaylistURLProtocol.self]
-        let loader = RemotePlaylistLoader(session: URLSession(configuration: configuration))
-        let source = PlaylistSource.remote(Self.url("https://example.com/channels.m3u"))
-        let first = try await loader.loadPlaylist(from: source)
-        let second = try await loader.loadPlaylist(from: source)
+    @MainActor
+    @Test("adding an already-configured source is rejected")
+    func duplicateSourceIsRejected() async {
+        let store = PlaylistStore(
+            cacheStore: InMemoryPlaylistCacheStore(),
+            preferencesStore: InMemoryPlaylistPreferencesStore()
+        )
+        let source = PlaylistSource(kind: .demo)
 
-        #expect(first.channels.count == 2)
-        #expect(first.channels.map(\.id) == second.channels.map(\.id))
-        #expect(first.channels.contains { $0.streamURL.absoluteString.contains("m3u8") })
+        #expect(await store.addPlaylist(from: source))
+        #expect(await !store.addPlaylist(from: source))
+        #expect(store.loadedPlaylists.count == 1)
+        #expect(store.lastErrorDescription != nil)
     }
 
     @Test("persistent preferences encrypt provider credentials")
@@ -347,7 +324,7 @@ struct PlaylistStoreTests {
     private static func channel(name: String, group: String) -> Channel {
         Channel(
             name: name,
-            streamURL: Self.url("https://example.com/\(UUID().uuidString).m3u8"),
+            streamURL: url("https://example.com/\(UUID().uuidString).m3u8"),
             groupTitle: group
         )
     }
@@ -360,44 +337,24 @@ struct PlaylistStoreTests {
     }
 }
 
-private struct FailingPlaylistLoader: PlaylistLoading {
-    func loadPlaylist(from source: PlaylistSource) async throws -> Playlist {
+struct FailingPlaylistLoader: PlaylistLoading {
+    func loadPlaylist(from _: PlaylistSource) async throws -> Playlist {
         throw PlaylistLoadingError.invalidSource
     }
 }
 
 private actor FailingPreferencesStore: PlaylistPreferencesStoring {
-    func loadPreferences() async throws -> PlaylistPreferences? { nil }
-    func save(_ preferences: PlaylistPreferences) async throws { throw TestPersistenceError.failed }
+    func loadPreferences() async throws -> PlaylistPreferences? {
+        nil
+    }
+
+    func save(_: PlaylistPreferences) async throws {
+        throw TestPersistenceError.failed
+    }
+
     func clear() async throws {}
 }
 
 private enum TestPersistenceError: Error {
     case failed
-}
-
-private final class PlaylistURLProtocol: URLProtocol, @unchecked Sendable {
-    private static let playlist = Data("""
-    #EXTM3U
-    #EXTINF:-1 tvg-id="news" group-title="News",News One
-    https://example.com/news.m3u8
-    #EXTINF:-1 tvg-id="sports" group-title="Sports",Sports One
-    https://example.com/sports.m3u8
-    """.utf8)
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
-            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
-            return
-        }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.playlist)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
 }

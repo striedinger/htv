@@ -5,20 +5,23 @@ import os
 extension PlayerViewModel {
     func blockingHTTPStatus(for item: AVPlayerItem) -> Int? {
         if let status = item.errorLog()?.events.last?.errorStatusCode,
-           Self.isBlockingHTTPStatus(status) {
+           Self.isBlockingHTTPStatus(status)
+        {
             return status
         }
 
         guard let error = item.error as NSError? else { return nil }
 
         if let status = Self.httpStatus(in: error.localizedDescription),
-           Self.isBlockingHTTPStatus(status) {
+           Self.isBlockingHTTPStatus(status)
+        {
             return status
         }
 
         if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError,
            let status = Self.httpStatus(in: underlying.localizedDescription),
-           Self.isBlockingHTTPStatus(status) {
+           Self.isBlockingHTTPStatus(status)
+        {
             return status
         }
 
@@ -109,15 +112,15 @@ extension PlayerViewModel {
 
     func logHTTPProbe(for url: URL) {
         #if DEBUG
-        httpProbeTask?.cancel()
-        httpProbeTask = Task {
-            let ranged = await Self.httpProbeResult(for: url, usesRange: true)
-            guard !Task.isCancelled else { return }
-            Self.logger.error("HTTP probe ranged \(ranged.summary, privacy: .private)")
-            if let bodySnippet = ranged.bodySnippet {
-                Self.logger.error("HTTP probe ranged body \(bodySnippet, privacy: .private)")
+            httpProbeTask?.cancel()
+            httpProbeTask = Task {
+                let ranged = await Self.httpProbeResult(for: url, usesRange: true)
+                guard !Task.isCancelled else { return }
+                Self.logger.error("HTTP probe ranged \(ranged.summary, privacy: .private)")
+                if let bodySnippet = ranged.bodySnippet {
+                    Self.logger.error("HTTP probe ranged body \(bodySnippet, privacy: .private)")
+                }
             }
-        }
         #endif
     }
 

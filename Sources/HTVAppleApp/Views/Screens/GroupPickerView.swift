@@ -1,5 +1,5 @@
-import SwiftUI
 import HTVCore
+import SwiftUI
 
 public struct GroupPickerView: View {
     @Bindable private var store: PlaylistStore
@@ -22,9 +22,8 @@ public struct GroupPickerView: View {
     }
 
     public var body: some View {
-        ScrollViewReader { _ in
-            List {
-                #if os(tvOS)
+        List {
+            #if os(tvOS)
                 HStack(spacing: 16) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
@@ -38,20 +37,20 @@ public struct GroupPickerView: View {
                         }
                     }
                 }
-                #endif
+            #endif
 
-                if isFiltering && allFiltered.isEmpty {
-                    ProgressView()
+            if isFiltering, allFiltered.isEmpty {
+                ProgressView()
+            }
+
+            ForEach(displayedGroups) { group in
+                Button {
+                    onSelect(.group(group.title))
+                } label: {
+                    GroupRow(group: group, isFavorite: store.isFavoriteGroup(title: group.title))
                 }
-
-                ForEach(displayedGroups) { group in
-                    Button {
-                        onSelect(.group(group.title))
-                    } label: {
-                        GroupRow(group: group, isFavorite: store.isFavoriteGroup(title: group.title))
-                    }
-                    .id(group.id)
-                    #if os(tvOS)
+                .id(group.id)
+                #if os(tvOS)
                     .contextMenu {
                         Button {
                             Task {
@@ -66,52 +65,56 @@ public struct GroupPickerView: View {
                             )
                         }
                     }
-                    #else
+                #else
                     #if os(iOS)
-                    .focusable()
-                    .swipeActions(edge: .trailing) {
-                        Button {
-                            Task {
-                                await store.toggleFavoriteGroup(title: group.title)
+                        .focusable()
+                        .swipeActions(edge: .trailing) {
+                            Button {
+                                Task {
+                                    await store.toggleFavoriteGroup(title: group.title)
+                                }
+                            } label: {
+                                Label(
+                                    store.isFavoriteGroup(title: group.title)
+                                        ? "Unfavorite Group"
+                                        : "Favorite Group",
+                                    systemImage: store.isFavoriteGroup(title: group.title) ? "star.slash" : "star"
+                                )
                             }
-                        } label: {
-                            Label(
-                                store.isFavoriteGroup(title: group.title)
-                                    ? "Unfavorite Group"
-                                    : "Favorite Group",
-                                systemImage: store.isFavoriteGroup(title: group.title) ? "star.slash" : "star"
-                            )
+                            .tint(store.isFavoriteGroup(title: group.title) ? .gray : .yellow)
                         }
-                        .tint(store.isFavoriteGroup(title: group.title) ? .gray : .yellow)
-                    }
                     #endif
-                    #endif
-                }
+                #endif
+            }
 
-                if visibleCount < allFiltered.count {
-                    Color.clear
-                        .frame(height: 1)
-                        .onAppear {
-                            visibleCount += Self.pageSize
-                        }
+            if visibleCount < allFiltered.count {
+                Color.clear
+                    .frame(height: 1)
+                    .onAppear {
+                        visibleCount += Self.pageSize
+                    }
+            }
+        }
+        .listStyle(.plain)
+        .scrollIndicators(.visible)
+        .scrollDismissesKeyboard(.interactively)
+        .overlay {
+            if !isFiltering, allFiltered.isEmpty {
+                if store.groupSearchText.htvSearchQuery.isEmpty {
+                    ContentUnavailableView("No Groups", systemImage: "folder")
+                } else {
+                    ContentUnavailableView.search(text: store.groupSearchText)
                 }
             }
-            .listStyle(.plain)
-            .scrollIndicators(.visible)
-            .scrollDismissesKeyboard(.interactively)
-            #if os(iOS)
-            .searchable(text: $store.groupSearchText, prompt: "Search groups")
-            #if DEBUG
-            .background(SearchActivityLogger(name: "Group"))
-            #endif
-            #endif
-            #if os(tvOS)
-            .focusSection()
-            .contentMargins(.top, 20, for: .scrollContent)
-            #endif
         }
+        #if os(iOS)
+        .searchable(text: $store.groupSearchText, prompt: "Search groups")
+        #endif
+        #if os(tvOS)
+        .focusSection()
+        .contentMargins(.top, 20, for: .scrollContent)
+        #endif
         .onChange(of: store.groupSearchText) { _, newValue in
-            PerformanceLog.event("Group search changed count=\(newValue.count)")
             debounceTask?.cancel()
             if newValue.isEmpty {
                 scheduleFilter(search: "")
@@ -126,7 +129,6 @@ public struct GroupPickerView: View {
         .onChange(of: store.selectedPlaylistID) { scheduleFilter(search: store.groupSearchText) }
         .onChange(of: store.selectedPlaylist?.loadedAt) { scheduleFilter(search: store.groupSearchText) }
         .onAppear {
-            PerformanceLog.event("Group picker appeared")
             scheduleFilter(search: store.groupSearchText)
         }
         .onDisappear {
@@ -137,8 +139,6 @@ public struct GroupPickerView: View {
 
     private func scheduleFilter(search: String) {
         let query = search.htvSearchQuery
-        logSearchDiagnostics(raw: search, query: query)
-        PerformanceLog.event("Group filter scheduled empty=\(query.isEmpty)")
         visibleCount = Self.pageSize
         filterTask?.cancel()
 
@@ -158,53 +158,6 @@ public struct GroupPickerView: View {
             guard !Task.isCancelled else { return }
             allFiltered = filtered
             isFiltering = false
-            PerformanceLog.event("Group filter finished count=\(filtered.count)")
-            if !query.isEmpty, filtered.isEmpty {
-                Self.logNoGroupMatches(query: query, baseCount: groups.count)
-            }
-        }
-    }
-
-    private func logSearchDiagnostics(raw: String, query: String) {
-        #if DEBUG
-        let lowercased = query.lowercased()
-        PerformanceLog.event(
-            """
-            Group search diagnostic rawCount=\(raw.count) queryCount=\(query.count) \
-            lowerCount=\(lowercased.count) hidden=\(Self.hasHiddenInputScalars(raw)) rawScalars=\(Self.scalarHex(raw)) \
-            query=\(Self.debugSearchText(query))
-            """
-        )
-        #endif
-    }
-
-    private static func logNoGroupMatches(query: String, baseCount: Int) {
-        #if DEBUG
-        PerformanceLog.event(
-            """
-            Group search zero matches query=\(debugSearchText(query)) \
-            queryScalars=\(scalarHex(query)) searchedGroups=\(baseCount)
-            """
-        )
-        #endif
-    }
-
-    private static func scalarHex(_ text: String) -> String {
-        text.unicodeScalars.prefix(48).map { scalar in
-            String(format: "U+%04X", scalar.value)
-        }.joined(separator: ",")
-    }
-
-    private static func debugSearchText(_ text: String) -> String {
-        text
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
-            .replacingOccurrences(of: "\t", with: "\\t")
-    }
-
-    private static func hasHiddenInputScalars(_ text: String) -> Bool {
-        text.unicodeScalars.contains { scalar in
-            scalar.value == 0xFFFC || scalar.value == 0x200B || scalar.value == 0x200C || scalar.value == 0x200D || scalar.value == 0xFEFF
         }
     }
 }

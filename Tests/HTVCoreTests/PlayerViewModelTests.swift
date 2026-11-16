@@ -1,6 +1,6 @@
-import Testing
 @testable import HTVAppleShared
 @testable import HTVCore
+import Testing
 
 @MainActor
 private final class StubPlayerEngine: PlayerEngine {
@@ -17,9 +17,17 @@ private final class StubPlayerEngine: PlayerEngine {
         playCount += 1
     }
 
-    func play() { resumeCount += 1 }
-    func pause() { pauseCount += 1 }
-    func togglePlayback() { toggleCount += 1 }
+    func play() {
+        resumeCount += 1
+    }
+
+    func pause() {
+        pauseCount += 1
+    }
+
+    func togglePlayback() {
+        toggleCount += 1
+    }
 
     func stop() {
         currentChannel = nil
@@ -152,5 +160,22 @@ struct PlayerViewModelTests {
         let viewModel = PlayerViewModel(engine: engine)
         viewModel.play(channel, in: channels)
         return viewModel
+    }
+
+    @MainActor
+    @Test("channel list revision only changes when the playback list changes")
+    func channelListRevisionTracksListChanges() {
+        let viewModel = PlayerViewModel(engine: StubPlayerEngine())
+        viewModel.play(Self.channels[0], in: Self.channels)
+        let revision = viewModel.channelListRevision
+
+        viewModel.play(Self.channels[2], in: Self.channels)
+        viewModel.playNext()
+        #expect(viewModel.channelListRevision == revision)
+        #expect(viewModel.currentChannel == Self.channels[3])
+
+        viewModel.play(Self.channels[0], in: Array(Self.channels.prefix(2)))
+        #expect(viewModel.channelListRevision != revision)
+        #expect(viewModel.hasNext)
     }
 }

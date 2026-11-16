@@ -1,5 +1,6 @@
 name: HTV
 options:
+  xcodeVersion: "26.2"
   deploymentTarget:
     iOS: "26.0"
     tvOS: "26.0"

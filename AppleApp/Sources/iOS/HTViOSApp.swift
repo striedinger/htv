@@ -1,5 +1,5 @@
-import SwiftUI
 import HTVAppleShared
+import SwiftUI
 
 @main
 struct HTViOSApp: App {

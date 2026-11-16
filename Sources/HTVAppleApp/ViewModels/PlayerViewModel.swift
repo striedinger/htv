@@ -1,16 +1,21 @@
 import AVFoundation
 import CoreMedia
 import Foundation
+import HTVCore
 import Observation
 import os
-import HTVCore
 
 @MainActor
 @Observable
 public final class PlayerViewModel {
     public private(set) var currentChannel: Channel?
     public private(set) var isPresentingPlayer = false
-    public private(set) var channelList: [Channel] = []
+    public private(set) var channelList: [Channel] = [] {
+        didSet { channelListRevision &+= 1 }
+    }
+
+    public private(set) var channelListRevision = 0
+    private var currentIndex: Int?
     public var errorMessage: String?
     public var onChannelPlayed: ((Channel) -> Void)?
 
@@ -45,58 +50,13 @@ public final class PlayerViewModel {
 
         playerTimeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             Task { @MainActor [weak self] in
-                guard let self,
-                      self.isPresentingPlayer,
-                      player.currentItem?.status == .readyToPlay else { return }
-
-                switch player.timeControlStatus {
-                case .paused:
-                    Self.logger.info("Player timeControlStatus paused current=\(self.currentChannel?.name ?? "none", privacy: .private)")
-                    self.waitingRecoveryTask?.cancel()
-                    self.waitingRecoveryTask = nil
-                    self.stablePlaybackTask?.cancel()
-                    self.stablePlaybackTask = nil
-                case .playing:
-                    Self.logger.info("Player timeControlStatus playing current=\(self.currentChannel?.name ?? "none", privacy: .private)")
-                    self.isUserPaused = false
-                    self.waitingRecoveryTask?.cancel()
-                    self.waitingRecoveryTask = nil
-                    self.scheduleStablePlaybackReset(for: item)
-                case .waitingToPlayAtSpecifiedRate:
-                    Self.logger.info("Player timeControlStatus waiting reason=\(player.reasonForWaitingToPlay?.rawValue ?? "none", privacy: .public)")
-                    self.stablePlaybackTask?.cancel()
-                    self.stablePlaybackTask = nil
-                    self.scheduleWaitingRecovery(for: item)
-                @unknown default:
-                    Self.logger.info("Player timeControlStatus unknown")
-                    break
-                }
+                self?.handleTimeControlChange(player: player, item: item)
             }
         }
 
         itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor [weak self] in
-                switch item.status {
-                case .readyToPlay:
-                    Self.logger.info("Item readyToPlay current=\(self?.currentChannel?.name ?? "none", privacy: .private)")
-                    if let self,
-                       self.shouldSeekToLiveOnReady,
-                       self.avPlayerEngine?.player.currentItem === item,
-                       let player = self.avPlayerEngine?.player {
-                        self.shouldSeekToLiveOnReady = false
-                        self.seekToLiveEdge(on: player, item: item, allowsBackwardSeek: true, reason: "Recovered item ready")
-                    }
-                case .failed:
-                    guard self?.avPlayerEngine?.player.currentItem === item else { return }
-                    self?.errorMessage = self?.playbackFailureDescription(for: item, fallback: "Cannot play")
-                    Self.logger.error("Item failed error=\(Self.redacted(item.error?.localizedDescription ?? "none"), privacy: .private)")
-                    self?.logItemErrorDetails(for: item)
-                    self?.logErrorLog(for: item)
-                    self?.scheduleRecoveryIfAllowed(for: item, reason: "Playback failed", delay: .seconds(2))
-                default:
-                    Self.logger.info("Item status unknown/currently loading")
-                    break
-                }
+                self?.handleItemStatusChange(item)
             }
         }
 
@@ -107,13 +67,7 @@ public final class PlayerViewModel {
         ) { [weak self] notification in
             let fallback = (notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription ?? "Playback failed"
             Task { @MainActor [weak self] in
-                guard let self,
-                      self.avPlayerEngine?.player.currentItem === item else { return }
-                self.errorMessage = self.playbackFailureDescription(for: item, fallback: fallback)
-                Self.logger.error("Item failedToPlayToEnd fallback=\(Self.redacted(fallback), privacy: .private)")
-                self.logItemErrorDetails(for: item)
-                self.logErrorLog(for: item)
-                self.scheduleRecoveryIfAllowed(for: item, reason: "Playback failed", delay: .seconds(2))
+                self?.handleItemFailure(item, fallback: fallback)
             }
         }
 
@@ -123,11 +77,7 @@ public final class PlayerViewModel {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self,
-                      self.avPlayerEngine?.player.currentItem === item else { return }
-                self.errorMessage = "Playback stalled while buffering"
-                Self.logger.warning("Item playback stalled")
-                self.attemptSoftRecovery(for: item, reason: "Playback stalled")
+                self?.handleStall(item)
             }
         }
 
@@ -137,27 +87,13 @@ public final class PlayerViewModel {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self,
-                      self.avPlayerEngine?.player.currentItem === item,
-                      item.status == .failed || player.timeControlStatus != .playing else { return }
-                self.errorMessage = self.playbackFailureDescription(for: item, fallback: "Playback error")
-                self.logItemErrorDetails(for: item)
-                Self.logger.error(
-                    """
-                    Item new error log while status=\(item.status.rawValue, privacy: .public) \
-                    timeControl=\(player.timeControlStatus.rawValue, privacy: .public)
-                    """
-                )
-                self.logErrorLog(for: item)
-                self.scheduleRecoveryIfAllowed(for: item, reason: "Playback resource unavailable", delay: .seconds(1))
+                self?.handleNewErrorLogEntry(item, player: player)
             }
         }
 
         stallTask = Task { [weak self, weak player, weak item] in
             try? await Task.sleep(for: .seconds(15))
-            guard !Task.isCancelled else { return }
-            guard let item else { return }
-            guard self?.avPlayerEngine?.player.currentItem === item else { return }
+            guard !Task.isCancelled, let item, self?.avPlayerEngine?.player.currentItem === item else { return }
             if item.status != .readyToPlay {
                 let reason = player?.reasonForWaitingToPlay.map { ": \($0.rawValue)" } ?? ""
                 self?.errorMessage = "Stream is not responding\(reason)"
@@ -165,12 +101,86 @@ public final class PlayerViewModel {
                     for: item,
                     reason: "Stream is not responding",
                     delay: .seconds(1),
-                    shouldReconnectReadyItem: true,
-                    ignoresUserPaused: false,
                     priority: .hard
                 )
             }
         }
+    }
+
+    private func handleTimeControlChange(player: AVPlayer, item: AVPlayerItem) {
+        guard isPresentingPlayer, player.currentItem?.status == .readyToPlay else { return }
+
+        switch player.timeControlStatus {
+        case .paused:
+            Self.logger.info("Player timeControlStatus paused current=\(self.currentChannel?.name ?? "none", privacy: .private)")
+            waitingRecoveryTask?.cancel()
+            waitingRecoveryTask = nil
+            stablePlaybackTask?.cancel()
+            stablePlaybackTask = nil
+        case .playing:
+            Self.logger.info("Player timeControlStatus playing current=\(self.currentChannel?.name ?? "none", privacy: .private)")
+            isUserPaused = false
+            if errorMessage != nil {
+                errorMessage = nil
+            }
+            waitingRecoveryTask?.cancel()
+            waitingRecoveryTask = nil
+            scheduleStablePlaybackReset(for: item)
+        case .waitingToPlayAtSpecifiedRate:
+            Self.logger.info("Player timeControlStatus waiting reason=\(player.reasonForWaitingToPlay?.rawValue ?? "none", privacy: .public)")
+            stablePlaybackTask?.cancel()
+            stablePlaybackTask = nil
+            scheduleWaitingRecovery(for: item)
+        @unknown default:
+            Self.logger.info("Player timeControlStatus unknown")
+        }
+    }
+
+    private func handleItemStatusChange(_ item: AVPlayerItem) {
+        switch item.status {
+        case .readyToPlay:
+            Self.logger.info("Item readyToPlay current=\(self.currentChannel?.name ?? "none", privacy: .private)")
+            guard shouldSeekToLiveOnReady,
+                  let player = avPlayerEngine?.player,
+                  player.currentItem === item else { return }
+            shouldSeekToLiveOnReady = false
+            seekToLiveEdge(on: player, item: item, allowsBackwardSeek: true, reason: "Recovered item ready")
+        case .failed:
+            handleItemFailure(item, fallback: "Cannot play")
+        default:
+            Self.logger.info("Item status unknown/currently loading")
+        }
+    }
+
+    private func handleStall(_ item: AVPlayerItem) {
+        guard avPlayerEngine?.player.currentItem === item else { return }
+        errorMessage = "Playback stalled while buffering"
+        Self.logger.warning("Item playback stalled")
+        attemptSoftRecovery(for: item, reason: "Playback stalled")
+    }
+
+    private func handleNewErrorLogEntry(_ item: AVPlayerItem, player: AVPlayer) {
+        guard avPlayerEngine?.player.currentItem === item,
+              item.status == .failed || player.timeControlStatus != .playing else { return }
+        errorMessage = playbackFailureDescription(for: item, fallback: "Playback error")
+        logItemErrorDetails(for: item)
+        Self.logger.error(
+            """
+            Item new error log while status=\(item.status.rawValue, privacy: .public) \
+            timeControl=\(player.timeControlStatus.rawValue, privacy: .public)
+            """
+        )
+        logErrorLog(for: item)
+        scheduleRecoveryIfAllowed(for: item, reason: "Playback resource unavailable", delay: .seconds(1))
+    }
+
+    private func handleItemFailure(_ item: AVPlayerItem, fallback: String) {
+        guard avPlayerEngine?.player.currentItem === item else { return }
+        errorMessage = playbackFailureDescription(for: item, fallback: fallback)
+        Self.logger.error("Item failed fallback=\(Self.redacted(item.error?.localizedDescription ?? fallback), privacy: .private)")
+        logItemErrorDetails(for: item)
+        logErrorLog(for: item)
+        scheduleRecoveryIfAllowed(for: item, reason: "Playback failed", delay: .seconds(2))
     }
 
     func cleanupObservers() {
@@ -208,49 +218,34 @@ public final class PlayerViewModel {
     }
 
     public var hasPrevious: Bool {
-        guard let channel = currentChannel else { return false }
-        return currentIndex(for: channel) ?? 0 > 0
+        previousChannel != nil
     }
 
     public var hasNext: Bool {
-        guard let channel = currentChannel else { return false }
-        guard let index = currentIndex(for: channel) else { return false }
-        return index < channelList.count - 1
+        nextChannel != nil
     }
 
     public var nextChannel: Channel? {
-        guard let channel = currentChannel,
-              let index = currentIndex(for: channel),
-              index < channelList.count - 1 else { return nil }
-        return channelList[index + 1]
+        guard let currentIndex, currentIndex + 1 < channelList.count else { return nil }
+        return channelList[currentIndex + 1]
     }
 
     public var previousChannel: Channel? {
-        guard let channel = currentChannel,
-              let index = currentIndex(for: channel),
-              index > 0 else { return nil }
-        return channelList[index - 1]
+        guard let currentIndex, currentIndex > 0 else { return nil }
+        return channelList[currentIndex - 1]
     }
 
     public var channelPosition: String? {
-        guard let channel = currentChannel,
-              let index = currentIndex(for: channel) else { return nil }
-        return "\(index + 1) / \(channelList.count)"
+        guard let currentIndex else { return nil }
+        return "\(currentIndex + 1) / \(channelList.count)"
     }
 
     public func play(_ channel: Channel, in list: [Channel] = []) {
-        errorMessage = nil
-        recoveryAttempts = 0
-        shouldSeekToLiveOnReady = false
-        isUserPaused = false
-        channelList = list
-        currentChannel = channel
+        if !list.elementsEqual(channelList, by: { $0.id == $1.id }) {
+            channelList = list
+        }
         isPresentingPlayer = true
-        Self.logger.info("Play channel=\(channel.name, privacy: .private) url=\(channel.streamURL.absoluteString, privacy: .private)")
-        cleanupObservers()
-        engine.play(channel: channel)
-        onChannelPlayed?(channel)
-        observePlayback()
+        switchTo(channel, at: list.firstIndex { $0.id == channel.id })
     }
 
     public func seekToLive() {
@@ -274,32 +269,26 @@ public final class PlayerViewModel {
     }
 
     public func playPrevious() {
-        guard let channel = currentChannel,
-              let index = currentIndex(for: channel), index > 0 else { return }
-        let previous = channelList[index - 1]
-        errorMessage = nil
-        recoveryAttempts = 0
-        shouldSeekToLiveOnReady = false
-        isUserPaused = false
-        currentChannel = previous
-        cleanupObservers()
-        engine.play(channel: previous)
-        onChannelPlayed?(previous)
-        observePlayback()
+        guard let currentIndex, let previousChannel else { return }
+        switchTo(previousChannel, at: currentIndex - 1)
     }
 
     public func playNext() {
-        guard let channel = currentChannel,
-              let index = currentIndex(for: channel), index < channelList.count - 1 else { return }
-        let next = channelList[index + 1]
+        guard let currentIndex, let nextChannel else { return }
+        switchTo(nextChannel, at: currentIndex + 1)
+    }
+
+    private func switchTo(_ channel: Channel, at index: Int?) {
         errorMessage = nil
         recoveryAttempts = 0
         shouldSeekToLiveOnReady = false
         isUserPaused = false
-        currentChannel = next
+        currentChannel = channel
+        currentIndex = index
+        Self.logger.info("Play channel=\(channel.name, privacy: .private) url=\(channel.streamURL.absoluteString, privacy: .private)")
         cleanupObservers()
-        engine.play(channel: next)
-        onChannelPlayed?(next)
+        engine.play(channel: channel)
+        onChannelPlayed?(channel)
         observePlayback()
     }
 
@@ -310,12 +299,9 @@ public final class PlayerViewModel {
         shouldSeekToLiveOnReady = false
         isUserPaused = false
         currentChannel = nil
+        currentIndex = nil
         channelList = []
         isPresentingPlayer = false
         errorMessage = nil
-    }
-
-    private func currentIndex(for channel: Channel) -> Int? {
-        channelList.firstIndex(of: channel)
     }
 }

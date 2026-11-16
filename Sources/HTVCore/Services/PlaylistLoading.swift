@@ -15,22 +15,22 @@ public enum PlaylistLoadingError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidSource:
-            return "The playlist source is not valid."
+            "The playlist source is not valid."
         case .invalidEncoding:
-            return "The playlist could not be decoded as text."
+            "The playlist could not be decoded as text."
         case let .invalidResponseStatus(statusCode):
-            return "The playlist source returned HTTP status \(statusCode)."
+            "The playlist source returned HTTP status \(statusCode)."
         case .emptyPlaylist:
-            return "The playlist did not contain any playable channels."
+            "The playlist did not contain any playable channels."
         case let .responseTooLarge(maximumBytes):
-            return "The playlist exceeds the \(maximumBytes / 1_024 / 1_024) MB size limit."
+            "The playlist exceeds the \(maximumBytes / 1024 / 1024) MB size limit."
         }
     }
 }
 
 public struct RemotePlaylistLoader: PlaylistLoading {
-    private static let maximumPlaylistBytes = 100 * 1_024 * 1_024
-    private static let maximumPastedPlaylistBytes = 20 * 1_024 * 1_024
+    private static let maximumPlaylistBytes = 100 * 1024 * 1024
+    private static let maximumPastedPlaylistBytes = 20 * 1024 * 1024
 
     private let session: URLSession
 
@@ -41,35 +41,26 @@ public struct RemotePlaylistLoader: PlaylistLoading {
     public func loadPlaylist(from source: PlaylistSource) async throws -> Playlist {
         switch source.kind {
         case .demo:
-            var playlist = Playlist.sample
-            playlist.source = source
-            playlist.channels = playlist.channels.map { channel in
-                Channel(
-                    id: Channel.stableID(sourceID: source.id, identity: channel.streamURL.absoluteString),
-                    name: channel.name,
-                    streamURL: channel.streamURL,
-                    logoURL: channel.logoURL,
-                    groupTitle: channel.groupTitle,
-                    tvgID: channel.tvgID,
-                    tvgName: channel.tvgName,
-                    metadata: channel.metadata
-                )
-            }
-            playlist = Playlist(
-                id: playlist.id,
-                title: playlist.title,
+            Playlist(
+                title: Playlist.sample.title,
                 source: source,
                 sourceID: source.id,
-                loadedAt: .now,
-                channels: playlist.channels
+                channels: Playlist.sample.channels.map { channel in
+                    Channel(
+                        id: Channel.stableID(sourceID: source.id, identity: channel.streamURL.absoluteString),
+                        name: channel.name,
+                        streamURL: channel.streamURL,
+                        logoURL: channel.logoURL,
+                        groupTitle: channel.groupTitle
+                    )
+                }
             )
-            return playlist
         case .remote:
-            return try await loadRemotePlaylist(from: source)
+            try await loadRemotePlaylist(from: source)
         case .pasted:
-            return try await loadPastedPlaylist(from: source)
+            try await loadPastedPlaylist(from: source)
         case .xtream:
-            return try await loadXtreamPlaylist(from: source)
+            try await loadXtreamPlaylist(from: source)
         }
     }
 
@@ -122,7 +113,11 @@ public struct RemotePlaylistLoader: PlaylistLoading {
     ) async throws -> Playlist {
         let normalizedString = normalizePlaylistString(rawString)
         let parsedPlaylist = try await PlaylistParser().parse(normalizedString)
-        let channels = parsedPlaylist.medias.map { makeChannel(from: $0, sourceID: source.id) }
+        var identities = UniqueIdentities()
+        let channels = parsedPlaylist.medias.map { media in
+            let identity = firstNonEmpty(media.attributes.id).map { "tvg-id:\($0)" } ?? "url:\(media.url.absoluteString)"
+            return makeChannel(from: media, id: Channel.stableID(sourceID: source.id, identity: identities.claim(identity)))
+        }
 
         guard !channels.isEmpty else {
             throw PlaylistLoadingError.emptyPlaylist
@@ -145,7 +140,7 @@ public struct RemotePlaylistLoader: PlaylistLoading {
             .utf16LittleEndian,
             .utf16BigEndian,
             .isoLatin1,
-            .windowsCP1252
+            .windowsCP1252,
         ]
 
         for encoding in candidateEncodings {
@@ -172,16 +167,13 @@ public struct RemotePlaylistLoader: PlaylistLoading {
         return trimmed
     }
 
-    private func makeChannel(from media: M3UKit.Playlist.Media, sourceID: UUID) -> Channel {
+    private func makeChannel(from media: M3UKit.Playlist.Media, id: UUID) -> Channel {
         let rawName = media.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let attributeName = media.attributes.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = firstNonEmpty(attributeName, rawName) ?? media.url.absoluteString
 
         return Channel(
-            id: Channel.stableID(
-                sourceID: sourceID,
-                identity: firstNonEmpty(media.attributes.id).map { "tvg-id:\($0)" } ?? "url:\(media.url.absoluteString)"
-            ),
+            id: id,
             name: resolvedName,
             streamURL: media.url,
             logoURL: makeURL(from: media.attributes.logo),
@@ -240,7 +232,6 @@ public struct RemotePlaylistLoader: PlaylistLoading {
 
         return metadata
     }
-
 }
 
 extension RemotePlaylistLoader {
@@ -256,22 +247,23 @@ extension RemotePlaylistLoader {
         let categories = try await categoriesTask
         let streams = try await streamsTask
 
-        let categoryMap = Dictionary(uniqueKeysWithValues: categories.map { ($0.categoryID, $0.categoryName) })
+        let categoryMap = Dictionary(categories.map { ($0.categoryID, $0.categoryName) }, uniquingKeysWith: { first, _ in first })
 
+        var identities = UniqueIdentities()
         let channels = streams.compactMap { stream -> Channel? in
             let streamURL = xtreamStreamURL(baseURL: baseURL, creds: creds, streamID: stream.streamID)
             guard let url = streamURL else { return nil }
 
             let groupTitle = stream.categoryID
-                .flatMap({ categoryMap[$0] })?
+                .flatMap { categoryMap[$0] }?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 ?? "Ungrouped"
 
             return Channel(
-                id: Channel.stableID(sourceID: source.id, identity: "xtream:\(stream.streamID)"),
+                id: Channel.stableID(sourceID: source.id, identity: identities.claim("xtream:\(stream.streamID)")),
                 name: stream.name.trimmingCharacters(in: .whitespacesAndNewlines),
                 streamURL: url,
-                logoURL: stream.streamIcon.flatMap({ URL(string: $0) }),
+                logoURL: stream.streamIcon.flatMap { URL(string: $0) },
                 groupTitle: groupTitle.isEmpty ? "Ungrouped" : groupTitle,
                 tvgID: stream.epgChannelID,
                 tvgName: stream.name,
@@ -296,12 +288,13 @@ extension RemotePlaylistLoader {
             .appending(queryItems: [
                 URLQueryItem(name: "username", value: creds.username),
                 URLQueryItem(name: "password", value: creds.password),
-                URLQueryItem(name: "action", value: "get_live_categories")
+                URLQueryItem(name: "action", value: "get_live_categories"),
             ])
 
         let data = try await fetchData(from: url)
 
-        return (try? JSONDecoder().decode([XtreamCategory].self, from: data)) ?? []
+        let categories = try? JSONDecoder().decode([SafeDecodable<XtreamCategory>].self, from: data)
+        return categories?.compactMap(\.value) ?? []
     }
 
     private func fetchXtreamStreams(baseURL: URL, creds: XtreamCredentials) async throws -> [XtreamStream] {
@@ -309,7 +302,7 @@ extension RemotePlaylistLoader {
             .appending(queryItems: [
                 URLQueryItem(name: "username", value: creds.username),
                 URLQueryItem(name: "password", value: creds.password),
-                URLQueryItem(name: "action", value: "get_live_streams")
+                URLQueryItem(name: "action", value: "get_live_streams"),
             ])
 
         let data = try await fetchData(from: url)
@@ -340,24 +333,15 @@ extension RemotePlaylistLoader {
 
         var request = URLRequest(url: url)
         request.timeoutInterval = 30
-        let (bytes, response) = try await session.bytes(for: request)
+        let (fileURL, response) = try await session.download(for: request)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
         try validateHTTPResponse(response)
 
-        if response.expectedContentLength > Self.maximumPlaylistBytes {
+        let size = try fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= Self.maximumPlaylistBytes else {
             throw PlaylistLoadingError.responseTooLarge(Self.maximumPlaylistBytes)
         }
-
-        var data = Data()
-        if response.expectedContentLength > 0 {
-            data.reserveCapacity(min(Int(response.expectedContentLength), Self.maximumPlaylistBytes))
-        }
-        for try await byte in bytes {
-            guard data.count < Self.maximumPlaylistBytes else {
-                throw PlaylistLoadingError.responseTooLarge(Self.maximumPlaylistBytes)
-            }
-            data.append(byte)
-        }
-        return data
+        return try Data(contentsOf: fileURL)
     }
 
     private static func isSupportedNetworkURL(_ url: URL) -> Bool {
@@ -373,7 +357,8 @@ extension RemotePlaylistLoader {
 
     private func validateHTTPResponse(_ response: URLResponse) throws {
         if let httpResponse = response as? HTTPURLResponse,
-           !(200 ... 299).contains(httpResponse.statusCode) {
+           !(200 ... 299).contains(httpResponse.statusCode)
+        {
             throw PlaylistLoadingError.invalidResponseStatus(httpResponse.statusCode)
         }
     }
@@ -393,6 +378,18 @@ extension RemotePlaylistLoader {
         }
 
         return nil
+    }
+}
+
+/// Playlists often repeat a tvg-id or URL (HD/SD variants, duplicated entries). Suffixing repeats keeps
+/// channel IDs unique for SwiftUI identity and favorites while staying stable across refreshes.
+private struct UniqueIdentities {
+    private var counts: [String: Int] = [:]
+
+    mutating func claim(_ identity: String) -> String {
+        let count = counts[identity, default: 0]
+        counts[identity] = count + 1
+        return count == 0 ? identity : "\(identity)#\(count)"
     }
 }
 

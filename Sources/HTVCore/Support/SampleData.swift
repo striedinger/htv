@@ -40,7 +40,7 @@ public extension Playlist {
                 streamURL: sampleURL("https://mojen.blob.core.windows.net/publicfiles/Media/dolby-streams/master.m3u8"),
                 logoURL: URL(string: "https://placehold.co/300x300/F59E0B/111827?text=Live"),
                 groupTitle: "Entertainment"
-            )
+            ),
         ]
     )
 }

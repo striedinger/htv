@@ -1,6 +1,6 @@
-import SwiftUI
-import Kingfisher
 import HTVCore
+import Kingfisher
+import SwiftUI
 
 public struct PlaylistSettingsView: View {
     @Bindable private var store: PlaylistStore
@@ -22,24 +22,24 @@ public struct PlaylistSettingsView: View {
 
     public var body: some View {
         #if os(tvOS)
-        settingsForm
-            .navigationTitle("Add Playlist")
-            .preferredColorScheme(.dark)
-        #else
-        NavigationStack {
             settingsForm
                 .navigationTitle("Add Playlist")
+                .preferredColorScheme(.dark)
+        #else
+            NavigationStack {
+                settingsForm
+                    .navigationTitle("Add Playlist")
                 #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(role: .cancel) { dismiss() }
+                        }
                     }
-                }
-        }
-        .interactiveDismissDisabled(isAdding)
-        .preferredColorScheme(.dark)
+            }
+            .interactiveDismissDisabled(isAdding)
+            .preferredColorScheme(.dark)
         #endif
     }
 
@@ -73,7 +73,9 @@ public struct PlaylistSettingsView: View {
                 } label: {
                     HStack {
                         Label("Add Playlist", systemImage: "plus")
-                        if isAdding { Spacer(); ProgressView() }
+                        if isAdding {
+                            Spacer(); ProgressView()
+                        }
                     }
                 }
                 .disabled(!isInputValid || isAdding)
@@ -109,7 +111,7 @@ public struct PlaylistSettingsView: View {
                 Task {
                     await store.clearAll()
                     ImageCache.default.clearMemoryCache()
-                    ImageCache.default.clearDiskCache()
+                    await ImageCache.default.clearDiskCache()
                     dismiss()
                 }
             }
@@ -125,24 +127,24 @@ public struct PlaylistSettingsView: View {
         case .remote:
             Section("M3U Playlist URL") {
                 TextField("https://example.com/playlist.m3u", text: $m3uInput)
-                    #if os(iOS)
+                #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
-                    #endif
+                #endif
                     .autocorrectionDisabled()
             }
         case .xtream:
             Section("Xtream Codes Login") {
                 TextField("Server URL (e.g. http://provider.com:8080)", text: $xtreamServer)
-                    #if os(iOS)
+                #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
-                    #endif
+                #endif
                     .autocorrectionDisabled()
                 TextField("Username", text: $xtreamUsername)
-                    #if os(iOS)
+                #if os(iOS)
                     .textInputAutocapitalization(.never)
-                    #endif
+                #endif
                     .autocorrectionDisabled()
                 SecureField("Password", text: $xtreamPassword)
             }
@@ -185,7 +187,7 @@ public struct PlaylistSettingsView: View {
             )
             source = .xtream(creds)
         case .demo, .pasted:
-            source = .demo
+            source = PlaylistSource(kind: .demo)
         }
 
         isAdding = true

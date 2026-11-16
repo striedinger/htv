@@ -34,9 +34,9 @@ public struct Channel: Identifiable, Codable, Hashable, Sendable {
         self.tvgName = tvgName
         self.metadata = metadata
 
-        self.nameLowercased = name.lowercased()
+        nameLowercased = name.lowercased()
         let trimmed = groupTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.normalizedGroupTitle = trimmed.isEmpty ? "Ungrouped" : trimmed
+        normalizedGroupTitle = trimmed.isEmpty ? "Ungrouped" : trimmed
     }
 
     public static func stableID(sourceID: UUID, identity: String) -> UUID {

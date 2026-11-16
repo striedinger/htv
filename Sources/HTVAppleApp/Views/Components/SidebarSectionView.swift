@@ -1,7 +1,7 @@
-import SwiftUI
 import HTVCore
+import SwiftUI
 #if os(iOS)
-import UIKit
+    import UIKit
 #endif
 
 public struct SidebarSectionView: View {
@@ -15,7 +15,7 @@ public struct SidebarSectionView: View {
     @State private var favoriteCountTask: Task<Void, Never>?
     @State private var cachedFavoriteCount = 0
     #if os(tvOS)
-    @FocusState private var focusedItem: SidebarFocusedItem?
+        @FocusState private var focusedItem: SidebarFocusedItem?
     #endif
 
     public init(
@@ -104,7 +104,6 @@ public struct SidebarSectionView: View {
 
     // MARK: - Sections
 
-    @ViewBuilder
     private var playlistsSection: some View {
         Section {
             ForEach(store.loadedPlaylists) { playlist in
@@ -112,9 +111,9 @@ public struct SidebarSectionView: View {
                     store.selectPlaylist(playlist.id)
                 } label: {
                     #if os(tvOS)
-                    let isFocused = focusedItem == .playlist(playlist.id)
+                        let isFocused = focusedItem == .playlist(playlist.id)
                     #else
-                    let isFocused = false
+                        let isFocused = false
                     #endif
 
                     HStack {
@@ -152,7 +151,9 @@ public struct SidebarSectionView: View {
             .onDelete { offsets in
                 let ids = offsets.map { store.loadedPlaylists[$0].id }
                 Task {
-                    for id in ids { await store.removePlaylist(id: id) }
+                    for id in ids {
+                        await store.removePlaylist(id: id)
+                    }
                 }
             }
 
@@ -160,9 +161,9 @@ public struct SidebarSectionView: View {
                 isShowingAddPlaylist = true
             } label: {
                 Label("Add Playlist", systemImage: "plus")
-                    #if os(tvOS)
+                #if os(tvOS)
                     .foregroundStyle(primaryRowColor(isFocused: focusedItem == .addPlaylist))
-                    #endif
+                #endif
             }
             #if os(tvOS)
             .focused($focusedItem, equals: .addPlaylist)
@@ -177,11 +178,11 @@ public struct SidebarSectionView: View {
         }
     }
 
-    @ViewBuilder
     private var librarySection: some View {
         Section("Library") {
             if let channel = store.resumableChannel,
-               let playlist = store.selectedPlaylist {
+               let playlist = store.selectedPlaylist
+            {
                 Button {
                     dismissKeyboard()
                     onResumeChannel(channel, playlist.channels)
@@ -218,7 +219,6 @@ public struct SidebarSectionView: View {
         }
     }
 
-    @ViewBuilder
     private var groupsSection: some View {
         Section("Groups") {
             Button {
@@ -256,9 +256,9 @@ public struct SidebarSectionView: View {
             onSelectChannels(selection)
         } label: {
             #if os(tvOS)
-            let isFocused = focusedItem == .selection(selection)
+                let isFocused = focusedItem == .selection(selection)
             #else
-            let isFocused = false
+                let isFocused = false
             #endif
 
             HStack {
@@ -283,23 +283,23 @@ public struct SidebarSectionView: View {
 
     private func primaryRowColor(isFocused: Bool) -> Color {
         #if os(tvOS)
-        isFocused ? .black : .primary
+            isFocused ? .black : .primary
         #else
-        .primary
+            .primary
         #endif
     }
 
     private func dismissKeyboard() {
         #if os(iOS)
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         #endif
     }
 }
 
 #if os(tvOS)
-private enum SidebarFocusedItem: Hashable {
-    case playlist(UUID)
-    case selection(PlaylistSelection)
-    case addPlaylist
-}
+    private enum SidebarFocusedItem: Hashable {
+        case playlist(UUID)
+        case selection(PlaylistSelection)
+        case addPlaylist
+    }
 #endif
