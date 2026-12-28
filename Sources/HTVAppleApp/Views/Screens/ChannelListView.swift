@@ -14,6 +14,12 @@ public struct ChannelListView: View {
     @State private var debounceTask: Task<Void, Never>?
     @State private var filterTask: Task<Void, Never>?
     @State private var isFiltering = false
+    #if os(iOS)
+        @State private var isSearchPresented = false
+    #endif
+    #if os(tvOS)
+        @FocusState private var focusedChannelID: UUID?
+    #endif
 
     public init(store: PlaylistStore, selection: PlaylistSelection, onPlay: @escaping (Channel, [Channel]) -> Void) {
         self.store = store
@@ -24,10 +30,6 @@ public struct ChannelListView: View {
     private var displayedChannels: ArraySlice<Channel> {
         allFiltered.prefix(visibleCount)
     }
-
-    #if os(tvOS)
-        @FocusState private var focusedChannelID: UUID?
-    #endif
 
     public var body: some View {
         List {
@@ -52,44 +54,7 @@ public struct ChannelListView: View {
             }
 
             ForEach(displayedChannels) { channel in
-                Button { onPlay(channel, allFiltered) } label: {
-                    ChannelRow(
-                        channel: channel,
-                        isFavorite: store.favoriteIDs.contains(channel.id),
-                        isFocused: isFocused(channel)
-                    )
-                }
-                .id(channel.id)
-                #if os(tvOS)
-                    .focused($focusedChannelID, equals: channel.id)
-                    .contextMenu {
-                        Button {
-                            let id = channel.id
-                            Task {
-                                await store.toggleFavorite(channel)
-                                focusedChannelID = id
-                            }
-                        } label: {
-                            Label(
-                                store.favoriteIDs.contains(channel.id) ? "Remove Favorite" : "Add Favorite",
-                                systemImage: store.favoriteIDs.contains(channel.id) ? "heart.slash" : "heart"
-                            )
-                        }
-                    }
-                #else
-                    .focusable()
-                    .swipeActions(edge: .trailing) {
-                        Button {
-                            Task { await store.toggleFavorite(channel) }
-                        } label: {
-                            Label(
-                                store.favoriteIDs.contains(channel.id) ? "Unfavorite" : "Favorite",
-                                systemImage: store.favoriteIDs.contains(channel.id) ? "heart.slash" : "heart"
-                            )
-                        }
-                        .tint(store.favoriteIDs.contains(channel.id) ? .gray : .red)
-                    }
-                #endif
+                channelRowItem(channel)
             }
 
             if visibleCount < allFiltered.count {
@@ -101,6 +66,7 @@ public struct ChannelListView: View {
             }
         }
         .listStyle(.plain)
+        .htvAmbientListBackground()
         .scrollIndicators(.visible)
         .overlay {
             if !isFiltering, allFiltered.isEmpty {
@@ -108,7 +74,15 @@ public struct ChannelListView: View {
             }
         }
         #if os(iOS)
-        .searchable(text: $store.searchText, prompt: "Search channels")
+        .searchable(text: $store.searchText, isPresented: $isSearchPresented, prompt: "Search channels")
+        .background {
+            Button("Search") {
+                isSearchPresented = true
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
         #endif
         #if os(tvOS)
         .focusSection()
@@ -120,7 +94,7 @@ public struct ChannelListView: View {
                 scheduleRefilter(search: "")
             } else {
                 debounceTask = Task {
-                    try? await Task.sleep(for: .milliseconds(400))
+                    try? await Task.sleep(for: .milliseconds(350))
                     guard !Task.isCancelled else { return }
                     scheduleRefilter(search: newValue)
                 }
@@ -138,6 +112,80 @@ public struct ChannelListView: View {
             filterTask?.cancel()
         }
     }
+
+    @ViewBuilder
+    private func channelRowItem(_ channel: Channel) -> some View {
+        let isFav = store.favoriteIDs.contains(channel.id)
+        #if os(tvOS)
+            tvChannelRow(channel, isFavorite: isFav)
+        #else
+            iosChannelRow(channel, isFavorite: isFav)
+        #endif
+    }
+
+    #if os(tvOS)
+        private func tvChannelRow(_ channel: Channel, isFavorite: Bool) -> some View {
+            Button { onPlay(channel, allFiltered) } label: {
+                ChannelRow(channel: channel, isFavorite: isFavorite, isFocused: isFocused(channel))
+            }
+            .id(channel.id)
+            .focused($focusedChannelID, equals: channel.id)
+            .contextMenu {
+                Button {
+                    let id = channel.id
+                    Task {
+                        await store.toggleFavorite(channel)
+                        focusedChannelID = id
+                    }
+                } label: {
+                    Label(
+                        isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                        systemImage: isFavorite ? "heart.slash" : "heart"
+                    )
+                }
+            }
+        }
+    #else
+        private func iosChannelRow(_ channel: Channel, isFavorite: Bool) -> some View {
+            HStack(spacing: 12) {
+                Button { onPlay(channel, allFiltered) } label: {
+                    ChannelRow(channel: channel, isFavorite: false, isFocused: false)
+                }
+                .buttonStyle(.plain)
+                .focusable()
+
+                Button {
+                    Task { await store.toggleFavorite(channel) }
+                } label: {
+                    Image(systemName: isFavorite ? "heart.fill" : "heart")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(isFavorite ? .pink : .secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(isFavorite ? "Remove \(channel.name) from Favorites" : "Add \(channel.name) to Favorites")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(.white.opacity(0.06), in: .rect(cornerRadius: 20))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+            .id(channel.id)
+            .swipeActions(edge: .trailing) {
+                Button {
+                    Task { await store.toggleFavorite(channel) }
+                } label: {
+                    Label(
+                        isFavorite ? "Unfavorite" : "Favorite",
+                        systemImage: isFavorite ? "heart.slash" : "heart"
+                    )
+                }
+                .tint(isFavorite ? .gray : .red)
+            }
+        }
+    #endif
 
     private func scheduleRefilter(search: String) {
         debouncedSearch = search
@@ -190,7 +238,7 @@ public struct ChannelListView: View {
                 ContentUnavailableView(
                     "No Favorite Groups",
                     systemImage: "star",
-                    description: Text("Favorite a group from the Groups list to see its channels here.")
+                    description: Text("Star a group from the Groups list to see its channels here.")
                 )
             case .all, .group:
                 ContentUnavailableView("No Channels", systemImage: "tv")
@@ -202,7 +250,7 @@ public struct ChannelListView: View {
         #if os(tvOS)
             "Press and hold a channel to add it to your favorites."
         #else
-            "Swipe left on a channel to add it to your favorites."
+            "Tap the heart next to any channel to save it here."
         #endif
     }
 
@@ -222,24 +270,24 @@ private struct ChannelRow: View {
 
     private var artworkSize: CGFloat {
         #if os(tvOS)
-            64
+            76
         #else
-            40
+            54
         #endif
     }
 
     var body: some View {
-        HStack(spacing: tvValue(20, ios: 12)) {
+        HStack(spacing: tvValue(22, ios: 14)) {
             ChannelArtworkView(channel: channel, size: artworkSize)
 
-            VStack(alignment: .leading, spacing: tvValue(6, ios: 2)) {
+            VStack(alignment: .leading, spacing: tvValue(6, ios: 3)) {
                 Text(channel.name)
-                    .font(tvValue(.title3, ios: .body))
+                    .font(tvValue(.title3, ios: .headline))
                     .foregroundStyle(isFocused ? .black : .primary)
                     .lineLimit(1)
 
                 Text(channel.normalizedGroupTitle)
-                    .font(tvValue(.body, ios: .caption))
+                    .font(tvValue(.body, ios: .subheadline))
                     .foregroundStyle(isFocused ? Color.black.opacity(0.7) : .secondary)
                     .lineLimit(1)
             }
@@ -248,12 +296,12 @@ private struct ChannelRow: View {
 
             if isFavorite {
                 Image(systemName: "heart.fill")
-                    .font(tvValue(.body, ios: .caption))
+                    .font(tvValue(.body, ios: .subheadline))
                     .foregroundStyle(.red)
                     .accessibilityLabel("Favorite")
             }
         }
-        .padding(.vertical, tvValue(8, ios: 0))
+        .padding(.vertical, tvValue(10, ios: 4))
         .foregroundStyle(isFocused ? .black : .primary)
         .contentShape(Rectangle())
     }

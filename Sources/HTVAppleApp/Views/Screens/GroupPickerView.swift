@@ -44,47 +44,7 @@ public struct GroupPickerView: View {
             }
 
             ForEach(displayedGroups) { group in
-                Button {
-                    onSelect(.group(group.title))
-                } label: {
-                    GroupRow(group: group, isFavorite: store.isFavoriteGroup(title: group.title))
-                }
-                .id(group.id)
-                #if os(tvOS)
-                    .contextMenu {
-                        Button {
-                            Task {
-                                await store.toggleFavoriteGroup(title: group.title)
-                            }
-                        } label: {
-                            Label(
-                                store.isFavoriteGroup(title: group.title)
-                                    ? "Remove Favorite Group"
-                                    : "Add Favorite Group",
-                                systemImage: store.isFavoriteGroup(title: group.title) ? "star.slash" : "star"
-                            )
-                        }
-                    }
-                #else
-                    #if os(iOS)
-                        .focusable()
-                        .swipeActions(edge: .trailing) {
-                            Button {
-                                Task {
-                                    await store.toggleFavoriteGroup(title: group.title)
-                                }
-                            } label: {
-                                Label(
-                                    store.isFavoriteGroup(title: group.title)
-                                        ? "Unfavorite Group"
-                                        : "Favorite Group",
-                                    systemImage: store.isFavoriteGroup(title: group.title) ? "star.slash" : "star"
-                                )
-                            }
-                            .tint(store.isFavoriteGroup(title: group.title) ? .gray : .yellow)
-                        }
-                    #endif
-                #endif
+                groupRowItem(group)
             }
 
             if visibleCount < allFiltered.count {
@@ -96,6 +56,7 @@ public struct GroupPickerView: View {
             }
         }
         .listStyle(.plain)
+        .htvAmbientListBackground()
         .scrollIndicators(.visible)
         .scrollDismissesKeyboard(.interactively)
         .overlay {
@@ -137,6 +98,83 @@ public struct GroupPickerView: View {
         }
     }
 
+    @ViewBuilder
+    private func groupRowItem(_ group: ChannelGroupSummary) -> some View {
+        let isFav = store.isFavoriteGroup(title: group.title)
+        #if os(tvOS)
+            tvGroupRow(group, isFavorite: isFav)
+        #else
+            iosGroupRow(group, isFavorite: isFav)
+        #endif
+    }
+
+    #if os(tvOS)
+        private func tvGroupRow(_ group: ChannelGroupSummary, isFavorite: Bool) -> some View {
+            Button {
+                onSelect(.group(group.title))
+            } label: {
+                GroupRow(group: group, isFavorite: isFavorite)
+            }
+            .id(group.id)
+            .contextMenu {
+                Button {
+                    Task { await store.toggleFavoriteGroup(title: group.title) }
+                } label: {
+                    Label(
+                        isFavorite ? "Remove Favorite Group" : "Add Favorite Group",
+                        systemImage: isFavorite ? "star.slash" : "star"
+                    )
+                }
+            }
+        }
+    #else
+        private func iosGroupRow(_ group: ChannelGroupSummary, isFavorite: Bool) -> some View {
+            HStack(spacing: 12) {
+                Button {
+                    onSelect(.group(group.title))
+                } label: {
+                    GroupRow(group: group, isFavorite: false)
+                }
+                .buttonStyle(.plain)
+                #if os(iOS)
+                    .focusable()
+                #endif
+
+                Button {
+                    Task { await store.toggleFavoriteGroup(title: group.title) }
+                } label: {
+                    Image(systemName: isFavorite ? "star.fill" : "star")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(isFavorite ? .yellow : .secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(isFavorite ? "Remove \(group.title) from Favorite Groups" : "Add \(group.title) to Favorite Groups")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.white.opacity(0.06), in: .rect(cornerRadius: 20))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+            .id(group.id)
+            #if os(iOS)
+                .swipeActions(edge: .trailing) {
+                    Button {
+                        Task { await store.toggleFavoriteGroup(title: group.title) }
+                    } label: {
+                        Label(
+                            isFavorite ? "Unfavorite Group" : "Favorite Group",
+                            systemImage: isFavorite ? "star.slash" : "star"
+                        )
+                    }
+                    .tint(isFavorite ? .gray : .yellow)
+                }
+            #endif
+        }
+    #endif
+
     private func scheduleFilter(search: String) {
         let query = search.htvSearchQuery
         visibleCount = Self.pageSize
@@ -167,16 +205,28 @@ private struct GroupRow: View {
     let isFavorite: Bool
 
     var body: some View {
-        HStack {
-            Label(group.title, systemImage: "folder")
+        HStack(spacing: 14) {
+            Image(systemName: "folder.fill")
+                .font(.title3)
+                .foregroundStyle(.cyan)
+                .frame(width: 38, height: 38)
+                .background(Color.cyan.opacity(0.16), in: .circle)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(group.count == 1 ? "1 channel" : "\(group.count) channels")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+
             Spacer()
-            Text("\(group.count)")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
+
             if isFavorite {
                 Image(systemName: "star.fill")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.yellow)
             }
         }

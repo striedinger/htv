@@ -4,31 +4,51 @@ import SwiftUI
 
 public struct PlaylistSettingsView: View {
     @Bindable private var store: PlaylistStore
+    private let editingPlaylist: Playlist?
     @Environment(\.dismiss) private var dismiss
 
-    @State private var sourceTab: PlaylistSourceKind = .remote
-    @State private var customName = ""
-    @State private var m3uInput = ""
-    @State private var xtreamServer = ""
-    @State private var xtreamUsername = ""
-    @State private var xtreamPassword = ""
-    @State private var isAdding = false
+    @State private var sourceTab: PlaylistSourceKind
+    @State private var customName: String
+    @State private var m3uInput: String
+    @State private var pastedInput: String
+    @State private var xtreamServer: String
+    @State private var xtreamUsername: String
+    @State private var xtreamPassword: String
+    @State private var isSaving = false
     @State private var errorMessage: String?
     @State private var isConfirmingDelete = false
 
-    public init(store: PlaylistStore) {
+    public init(store: PlaylistStore, editingPlaylist: Playlist? = nil) {
         self.store = store
+        self.editingPlaylist = editingPlaylist
+
+        let existingSource = editingPlaylist.flatMap { store.source(for: $0.id) } ?? editingPlaylist?.source
+        _sourceTab = State(initialValue: existingSource?.kind ?? .remote)
+        _customName = State(initialValue: editingPlaylist?.title ?? "")
+        _m3uInput = State(initialValue: existingSource?.kind == .remote ? (existingSource?.value ?? "") : "")
+        _pastedInput = State(initialValue: existingSource?.kind == .pasted ? (existingSource?.value ?? "") : "")
+        _xtreamServer = State(initialValue: existingSource?.xtreamCredentials?.server ?? "")
+        _xtreamUsername = State(initialValue: existingSource?.xtreamCredentials?.username ?? "")
+        _xtreamPassword = State(initialValue: existingSource?.xtreamCredentials?.password ?? "")
+    }
+
+    private var isEditing: Bool {
+        editingPlaylist != nil
+    }
+
+    private var navigationTitleText: String {
+        isEditing ? "Edit Playlist" : "Add Playlist"
     }
 
     public var body: some View {
         #if os(tvOS)
             settingsForm
-                .navigationTitle("Add Playlist")
+                .navigationTitle(navigationTitleText)
                 .preferredColorScheme(.dark)
         #else
             NavigationStack {
                 settingsForm
-                    .navigationTitle("Add Playlist")
+                    .navigationTitle(navigationTitleText)
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -38,47 +58,63 @@ public struct PlaylistSettingsView: View {
                         }
                     }
             }
-            .interactiveDismissDisabled(isAdding)
+            .interactiveDismissDisabled(isSaving)
             .preferredColorScheme(.dark)
         #endif
     }
 
     private var settingsForm: some View {
         Form {
-            Section {
-                Picker(selection: $sourceTab) {
-                    Label("M3U URL", systemImage: "link").tag(PlaylistSourceKind.remote)
-                    Label("Xtream Codes", systemImage: "server.rack").tag(PlaylistSourceKind.xtream)
-                    Label("Demo", systemImage: "play.rectangle").tag(PlaylistSourceKind.demo)
-                } label: {
-                    Label("Source Type", systemImage: "list.bullet.rectangle")
+            if !isEditing {
+                Section {
+                    Picker(selection: $sourceTab) {
+                        Label("Link", systemImage: "link").tag(PlaylistSourceKind.remote)
+                        Label("Account", systemImage: "server.rack").tag(PlaylistSourceKind.xtream)
+                        Label("Paste", systemImage: "doc.on.clipboard").tag(PlaylistSourceKind.pasted)
+                        Label("Demo", systemImage: "play.rectangle").tag(PlaylistSourceKind.demo)
+                    } label: {
+                        Label("How would you like to add channels?", systemImage: "list.bullet.rectangle")
+                    }
+                    #if os(tvOS)
+                    .pickerStyle(.inline)
+                    #else
+                    .pickerStyle(.segmented)
+                    #endif
+                } header: {
+                    Text("Playlist Type")
                 }
-                #if os(tvOS)
-                .pickerStyle(.inline)
-                #else
-                .pickerStyle(.segmented)
-                #endif
             }
 
-            Section("Playlist Name") {
-                TextField("Optional", text: $customName)
+            Section {
+                TextField("e.g. Living Room TV", text: $customName)
                     .autocorrectionDisabled()
+            } header: {
+                Text("Name")
+            } footer: {
+                Text("Give this playlist an easy-to-recognize name.")
             }
 
             sourceInput
 
             Section {
                 Button {
-                    Task { await addSource() }
+                    Task { await saveSource() }
                 } label: {
                     HStack {
-                        Label("Add Playlist", systemImage: "plus")
-                        if isAdding {
-                            Spacer(); ProgressView()
+                        Spacer()
+                        Label(isEditing ? "Save Changes" : "Add Playlist", systemImage: isEditing ? "checkmark" : "plus")
+                            .font(.headline)
+                        if isSaving {
+                            ProgressView()
+                                .padding(.leading, 8)
                         }
+                        Spacer()
                     }
+                    .padding(.vertical, 4)
                 }
-                .disabled(!isInputValid || isAdding)
+                .buttonStyle(.glassProminent)
+                .disabled(!isInputValid || isSaving)
+                .listRowBackground(Color.clear)
             }
 
             if let errorMessage {
@@ -88,7 +124,7 @@ public struct PlaylistSettingsView: View {
                 }
             }
 
-            if !store.loadedPlaylists.isEmpty {
+            if !isEditing, !store.loadedPlaylists.isEmpty {
                 Section {
                     Button(role: .destructive) {
                         isConfirmingDelete = true
@@ -98,14 +134,17 @@ public struct PlaylistSettingsView: View {
                 }
             }
 
-            Section("About") {
-                NavigationLink {
-                    PrivacyPolicyView()
-                } label: {
-                    Label("Privacy", systemImage: "hand.raised")
+            if !isEditing {
+                Section("About") {
+                    NavigationLink {
+                        PrivacyPolicyView()
+                    } label: {
+                        Label("Privacy", systemImage: "hand.raised")
+                    }
                 }
             }
         }
+        .htvAmbientListBackground()
         .confirmationDialog("Delete all HTV data?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete All Data", role: .destructive) {
                 Task {
@@ -125,17 +164,21 @@ public struct PlaylistSettingsView: View {
     private var sourceInput: some View {
         switch sourceTab {
         case .remote:
-            Section("M3U Playlist URL") {
+            Section {
                 TextField("https://example.com/playlist.m3u", text: $m3uInput)
                 #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
                 #endif
                     .autocorrectionDisabled()
+            } header: {
+                Text("Playlist Link (M3U)")
+            } footer: {
+                Text("Paste the web address provided by your TV service.")
             }
         case .xtream:
-            Section("Xtream Codes Login") {
-                TextField("Server URL (e.g. http://provider.com:8080)", text: $xtreamServer)
+            Section {
+                TextField("Server address (e.g. http://provider.com:8080)", text: $xtreamServer)
                 #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
@@ -147,60 +190,96 @@ public struct PlaylistSettingsView: View {
                 #endif
                     .autocorrectionDisabled()
                 SecureField("Password", text: $xtreamPassword)
+            } header: {
+                Text("Xtream Codes Login")
+            } footer: {
+                Text("Your login is encrypted and stored only on this device.")
             }
-        case .demo, .pasted:
+        case .pasted:
             Section {
-                Text("Adds a built-in set of sample HLS streams.")
+                #if os(iOS)
+                    TextEditor(text: $pastedInput)
+                        .frame(minHeight: 140)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                #else
+                    TextField("Paste #EXTM3U playlist text", text: $pastedInput, axis: .vertical)
+                        .autocorrectionDisabled()
+                #endif
+            } header: {
+                Text("Playlist Text (M3U)")
+            } footer: {
+                Text("Paste the full text of an M3U playlist starting with #EXTM3U.")
+            }
+        case .demo:
+            Section {
+                Text("Adds a built-in set of free sample channels so you can test playback right away.")
                     .foregroundStyle(.secondary)
             }
         }
     }
 
-    // MARK: - Helpers
-
     private var isInputValid: Bool {
         switch sourceTab {
         case .remote:
             let trimmed = m3uInput.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !trimmed.isEmpty && URL(string: trimmed)?.scheme != nil
+            guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased() else { return false }
+            return scheme == "http" || scheme == "https"
         case .xtream:
             return !xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !xtreamPassword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .demo, .pasted:
+        case .pasted:
+            return !pastedInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .demo:
             return true
         }
     }
 
-    private func addSource() async {
-        let source: PlaylistSource
+    private func buildSource() -> PlaylistSource? {
         switch sourceTab {
         case .remote:
             let trimmed = m3uInput.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let url = URL(string: trimmed), url.scheme != nil else { return }
-            source = .remote(url)
+            guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
+            return .remote(url)
         case .xtream:
             let creds = XtreamCredentials(
                 server: xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines),
                 username: xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: xtreamPassword.trimmingCharacters(in: .whitespacesAndNewlines)
             )
-            source = .xtream(creds)
-        case .demo, .pasted:
-            source = PlaylistSource(kind: .demo)
+            return .xtream(creds)
+        case .pasted:
+            return .pasted(pastedInput.trimmingCharacters(in: .whitespacesAndNewlines))
+        case .demo:
+            return PlaylistSource(kind: .demo)
         }
+    }
 
-        isAdding = true
+    private func saveSource() async {
+        guard let source = buildSource() else { return }
+
+        isSaving = true
         errorMessage = nil
 
-        let success = await store.addPlaylist(from: source, customName: customName)
+        let success: Bool
+        if let editingPlaylist {
+            if sourceTab == .demo {
+                let targetTitle = customName.trimmingCharacters(in: .whitespacesAndNewlines)
+                success = targetTitle.isEmpty ? true : await store.renamePlaylist(id: editingPlaylist.id, title: targetTitle)
+            } else {
+                success = await store.updatePlaylistSource(id: editingPlaylist.id, source: source, customName: customName)
+            }
+        } else {
+            success = await store.addPlaylist(from: source, customName: customName)
+        }
 
-        isAdding = false
+        isSaving = false
 
         if success {
             dismiss()
         } else {
-            errorMessage = store.lastErrorDescription ?? "Failed to load playlist. Check your credentials and try again."
+            errorMessage = store.lastErrorDescription ?? "Could not load this playlist. Please check the details and try again."
         }
     }
 }

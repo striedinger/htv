@@ -9,6 +9,7 @@
 
         private weak var playerViewModel: PlayerViewModel?
         private var channels: [Channel] = []
+        private var channelIndexByID: [UUID: Int] = [:]
         private var channelListRevision: Int?
         private var currentChannelID: UUID?
         private let panelView = UIView()
@@ -111,6 +112,10 @@
 
             if shouldReload {
                 channels = playerViewModel.channelList
+                channelIndexByID = Dictionary(
+                    channels.enumerated().map { ($0.element.id, $0.offset) },
+                    uniquingKeysWith: { first, _ in first }
+                )
                 channelListRevision = playerViewModel.channelListRevision
             }
             currentChannelID = newCurrentChannelID
@@ -129,7 +134,7 @@
 
         private var currentIndexPath: IndexPath? {
             guard let currentChannelID,
-                  let index = channels.firstIndex(where: { $0.id == currentChannelID }) else { return nil }
+                  let index = channelIndexByID[currentChannelID] else { return nil }
             return IndexPath(item: index, section: 0)
         }
 
@@ -148,7 +153,7 @@
         private func refreshCurrentIndicators(oldID: UUID?, newID: UUID?) {
             let indexPaths = [oldID, newID].compactMap { id -> IndexPath? in
                 guard let id,
-                      let index = channels.firstIndex(where: { $0.id == id }) else { return nil }
+                      let index = channelIndexByID[id] else { return nil }
                 return IndexPath(item: index, section: 0)
             }
 

@@ -7,25 +7,24 @@ import SwiftUI
 public struct SidebarSectionView: View {
     @Bindable private var store: PlaylistStore
     @Binding var isShowingAddPlaylist: Bool
+    private let onEditPlaylist: (Playlist) -> Void
     private let onSelectChannels: (PlaylistSelection) -> Void
     private let onResumeChannel: (Channel, [Channel]) -> Void
     private let onShowGroups: () -> Void
-    private static let groupPageSize = 60
 
     @State private var favoriteCountTask: Task<Void, Never>?
     @State private var cachedFavoriteCount = 0
-    #if os(tvOS)
-        @FocusState private var focusedItem: SidebarFocusedItem?
-    #endif
 
     public init(
         store: PlaylistStore,
         isShowingAddPlaylist: Binding<Bool>,
+        onEditPlaylist: @escaping (Playlist) -> Void = { _ in },
         onSelectChannels: @escaping (PlaylistSelection) -> Void,
         onResumeChannel: @escaping (Channel, [Channel]) -> Void,
         onShowGroups: @escaping () -> Void
     ) {
         self.store = store
+        self.onEditPlaylist = onEditPlaylist
         self.onSelectChannels = onSelectChannels
         self.onResumeChannel = onResumeChannel
         self.onShowGroups = onShowGroups
@@ -40,38 +39,57 @@ public struct SidebarSectionView: View {
         }
     }
 
-    public var body: some View {
-        List {
-            playlistsSection
-            if store.selectedPlaylist != nil {
-                librarySection
-                groupsSection
-            }
-        }
+    private var otherRecentChannels: [Channel] {
+        let resumableID = store.resumableChannel?.id
+        return Array(store.recentChannels.filter { $0.id != resumableID }.prefix(6))
+    }
+
+    private var tileColumns: [GridItem] {
         #if os(tvOS)
-        .focusSection()
-        .listStyle(.grouped)
+            [
+                GridItem(.flexible(), spacing: 28),
+                GridItem(.flexible(), spacing: 28),
+                GridItem(.flexible(), spacing: 28),
+                GridItem(.flexible(), spacing: 28),
+            ]
         #else
-        .listStyle(.sidebar)
+            [
+                GridItem(.flexible(), spacing: 14),
+                GridItem(.flexible(), spacing: 14),
+            ]
         #endif
-        .onChange(of: store.selectedPlaylistID) {
-            scheduleFavoriteCountRecompute()
+    }
+
+    public var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: sectionSpacing) {
+                if let playlist = store.selectedPlaylist {
+                    heroWatchCard(playlist: playlist)
+                    browseGrid(playlist: playlist)
+
+                    if !otherRecentChannels.isEmpty {
+                        recentlyWatchedStrip(channels: otherRecentChannels, playlist: playlist)
+                    }
+                } else if !store.isLoading {
+                    emptyWelcomeCard
+                }
+
+                playlistsSection
+            }
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
         }
-        .onChange(of: store.loadedPlaylists.count) {
-            scheduleFavoriteCountRecompute()
-        }
-        .onChange(of: store.selectedPlaylist?.loadedAt) {
-            scheduleFavoriteCountRecompute()
-        }
-        .onChange(of: store.favoriteIDs) {
-            scheduleFavoriteCountRecompute()
-        }
-        .task {
-            scheduleFavoriteCountRecompute()
-        }
-        .onDisappear {
-            favoriteCountTask?.cancel()
-        }
+        .background(HTVAmbientBackground())
+        .scrollIndicators(.hidden)
+        #if os(tvOS)
+            .focusSection()
+        #endif
+            .onChange(of: store.selectedPlaylistID) { scheduleFavoriteCountRecompute() }
+            .onChange(of: store.loadedPlaylists.count) { scheduleFavoriteCountRecompute() }
+            .onChange(of: store.selectedPlaylist?.loadedAt) { scheduleFavoriteCountRecompute() }
+            .onChange(of: store.favoriteIDs) { scheduleFavoriteCountRecompute() }
+            .task { scheduleFavoriteCountRecompute() }
+            .onDisappear { favoriteCountTask?.cancel() }
     }
 
     private func scheduleFavoriteCountRecompute() {
@@ -101,205 +119,341 @@ public struct SidebarSectionView: View {
             cachedFavoriteCount = count
         }
     }
+}
 
-    // MARK: - Sections
+private extension SidebarSectionView {
+    @ViewBuilder
+    func heroWatchCard(playlist: Playlist) -> some View {
+        let heroChannel = store.resumableChannel ?? playlist.channels.first
+        let isResuming = store.resumableChannel != nil
 
-    private var playlistsSection: some View {
-        Section {
-            ForEach(store.loadedPlaylists) { playlist in
-                Button {
-                    store.selectPlaylist(playlist.id)
-                } label: {
-                    #if os(tvOS)
-                        let isFocused = focusedItem == .playlist(playlist.id)
-                    #else
-                        let isFocused = false
-                    #endif
+        if let channel = heroChannel {
+            Button {
+                dismissKeyboard()
+                onResumeChannel(channel, playlist.channels)
+            } label: {
+                HStack(spacing: heroSpacing) {
+                    ChannelArtworkView(channel: channel, size: heroArtworkSize)
 
-                    HStack {
-                        Label(playlist.title, systemImage: playlist.source.kind == .xtream ? "server.rack" : "list.bullet")
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(isResuming ? "CONTINUE WATCHING" : "START WATCHING")
+                            .font(.caption.weight(.bold))
+                            .tracking(0.6)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
 
-                        Spacer()
+                        Text(channel.name)
+                            .font(heroTitleFont)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
 
-                        Text("\(playlist.channels.count)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(isFocused ? .black : .secondary)
-                            .monospacedDigit()
+                        Text(channel.normalizedGroupTitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .layoutPriority(1)
 
-                        if store.selectedPlaylistID == playlist.id {
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(isFocused ? .black : Color.accentColor)
+                    Spacer(minLength: 6)
+
+                    Label("Watch", systemImage: "play.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                        .foregroundStyle(.white)
+                        .background(Color.accentColor, in: .capsule)
+                }
+                .padding(heroPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect(cornerRadius: 28))
+            }
+            .buttonStyle(HTVGlassCardButtonStyle(cornerRadius: 28))
+            .contextMenu {
+                if isResuming {
+                    Button {
+                        Task { await store.clearLastPlayed() }
+                    } label: {
+                        Label("Clear Watch History", systemImage: "xmark.circle")
+                    }
+                }
+            }
+        }
+    }
+
+    func browseGrid(playlist: Playlist) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader("Watch")
+
+            GlassEffectContainer(spacing: 16) {
+                LazyVGrid(columns: tileColumns, spacing: gridSpacing) {
+                    browseTile(
+                        title: "All Channels",
+                        subtitle: "\(playlist.channels.count) channels",
+                        systemImage: "tv.fill",
+                        tint: .blue
+                    ) {
+                        dismissKeyboard()
+                        onSelectChannels(.all)
+                    }
+
+                    browseTile(
+                        title: "Favorites",
+                        subtitle: cachedFavoriteCount == 1 ? "1 channel" : "\(cachedFavoriteCount) channels",
+                        systemImage: "heart.fill",
+                        tint: .pink
+                    ) {
+                        dismissKeyboard()
+                        onSelectChannels(.favorites)
+                    }
+
+                    browseTile(
+                        title: "Groups",
+                        subtitle: store.groupSummaries.count == 1 ? "1 group" : "\(store.groupSummaries.count) groups",
+                        systemImage: "folder.fill",
+                        tint: .cyan
+                    ) {
+                        dismissKeyboard()
+                        onShowGroups()
+                    }
+
+                    browseTile(
+                        title: "Favorite Groups",
+                        subtitle: favoriteGroupCount == 1 ? "1 group" : "\(favoriteGroupCount) groups",
+                        systemImage: "star.fill",
+                        tint: .yellow
+                    ) {
+                        dismissKeyboard()
+                        onSelectChannels(.favoriteGroups)
+                    }
+                }
+            }
+        }
+    }
+
+    func browseTile(
+        title: String,
+        subtitle: String,
+        systemImage: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(tileIconFont)
+                    .foregroundStyle(tint)
+                    .frame(width: tileIconBadgeSize, height: tileIconBadgeSize)
+                    .background(tint.opacity(0.18), in: .circle)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(tileTitleFont)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+            }
+            .padding(tilePadding)
+            .frame(maxWidth: .infinity, minHeight: tileMinHeight, alignment: .leading)
+            .contentShape(.rect(cornerRadius: 24))
+        }
+        .buttonStyle(HTVGlassCardButtonStyle(cornerRadius: 24))
+    }
+
+    func recentlyWatchedStrip(channels: [Channel], playlist: Playlist) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeader("Recently Watched")
+
+            ScrollView(.horizontal) {
+                GlassEffectContainer(spacing: 14) {
+                    LazyHStack(spacing: 14) {
+                        ForEach(channels) { channel in
+                            Button {
+                                dismissKeyboard()
+                                onResumeChannel(channel, playlist.channels)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    ChannelArtworkView(channel: channel, size: recentArtworkSize)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(channel.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text(channel.normalizedGroupTitle)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 12)
+                                .frame(minWidth: recentCardWidth, alignment: .leading)
+                                .contentShape(.rect(cornerRadius: 20))
+                            }
+                            .buttonStyle(HTVGlassCardButtonStyle(cornerRadius: 20))
                         }
                     }
-                    .foregroundStyle(primaryRowColor(isFocused: isFocused))
-                    .contentShape(Rectangle())
-                }
-                #if os(tvOS)
-                .focused($focusedItem, equals: .playlist(playlist.id))
-                #else
-                .focusable()
-                #endif
-                .contextMenu {
-                    Button {
-                        Task { await store.removePlaylist(id: playlist.id) }
-                    } label: {
-                        Label("Remove", systemImage: "trash")
-                    }
                 }
             }
-            .onDelete { offsets in
-                let ids = offsets.map { store.loadedPlaylists[$0].id }
-                Task {
-                    for id in ids {
-                        await store.removePlaylist(id: id)
-                    }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    var playlistsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                sectionHeader("Playlists")
+                Spacer()
+                Button {
+                    isShowingAddPlaylist = true
+                } label: {
+                    Label("Add Playlist", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
                 }
+                .buttonStyle(.glass)
+                #if os(iOS)
+                    .keyboardShortcut("n", modifiers: .command)
+                #endif
             }
 
+            GlassEffectContainer(spacing: 12) {
+                VStack(spacing: 12) {
+                    ForEach(store.loadedPlaylists) { playlist in
+                        playlistCard(playlist)
+                    }
+                }
+            }
+        }
+    }
+
+    func playlistCard(_ playlist: Playlist) -> some View {
+        let isSelected = store.selectedPlaylistID == playlist.id
+
+        return Button {
+            store.selectPlaylist(playlist.id)
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: playlistIcon(for: playlist.source.kind))
+                    .font(.title3)
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    .frame(width: 42, height: 42)
+                    .background(
+                        (isSelected ? Color.accentColor : Color.secondary).opacity(0.16),
+                        in: .circle
+                    )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(playlist.title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    Text("\(playlist.channels.count) channels • Updated \(playlist.loadedAt, style: .relative) ago")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityLabel("Active Playlist")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect(cornerRadius: 22))
+        }
+        .buttonStyle(HTVGlassCardButtonStyle(cornerRadius: 22, isHighlighted: isSelected))
+        .contextMenu {
+            Button {
+                onEditPlaylist(playlist)
+            } label: {
+                Label("Edit Playlist", systemImage: "pencil")
+            }
+
+            Button(role: .destructive) {
+                Task { await store.removePlaylist(id: playlist.id) }
+            } label: {
+                Label("Remove Playlist", systemImage: "trash")
+            }
+        }
+    }
+
+    var emptyWelcomeCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Welcome to HTV")
+                .font(.title2.weight(.bold))
+            Text("Add a playlist link or account to start watching live TV.")
+                .font(.body)
+                .foregroundStyle(.secondary)
             Button {
                 isShowingAddPlaylist = true
             } label: {
-                Label("Add Playlist", systemImage: "plus")
-                #if os(tvOS)
-                    .foregroundStyle(primaryRowColor(isFocused: focusedItem == .addPlaylist))
-                #endif
+                Label("Add Your First Playlist", systemImage: "plus")
+                    .font(.headline)
             }
-            #if os(tvOS)
-            .focused($focusedItem, equals: .addPlaylist)
-            #else
-            .focusable()
-            #endif
-            #if os(iOS)
-            .keyboardShortcut("n", modifiers: .command)
-            #endif
-        } header: {
-            Text("Playlists")
+            .buttonStyle(.glassProminent)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+
+    func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(.primary)
+    }
+
+    func playlistIcon(for kind: PlaylistSourceKind) -> String {
+        switch kind {
+        case .xtream: "server.rack"
+        case .pasted: "doc.text"
+        case .demo: "play.rectangle"
+        case .remote: "list.bullet"
         }
     }
 
-    private var librarySection: some View {
-        Section("Library") {
-            if let channel = store.resumableChannel,
-               let playlist = store.selectedPlaylist
-            {
-                Button {
-                    dismissKeyboard()
-                    onResumeChannel(channel, playlist.channels)
-                } label: {
-                    Label("Resume playing \(channel.name)", systemImage: "play.circle.fill")
-                }
-                .contextMenu {
-                    Button {
-                        Task {
-                            await store.clearLastPlayed()
-                        }
-                    } label: {
-                        Label("Clear Resume", systemImage: "xmark.circle")
-                    }
-                }
-                #if os(iOS)
-                .focusable()
-                #endif
-            }
-
-            selectionRow(
-                title: "All Channels",
-                systemImage: "square.grid.2x2",
-                badge: store.selectedPlaylist?.channels.count,
-                selection: .all
-            )
-
-            selectionRow(
-                title: "Channel Favorites",
-                systemImage: "heart.fill",
-                badge: cachedFavoriteCount > 0 ? cachedFavoriteCount : nil,
-                selection: .favorites
-            )
-        }
-    }
-
-    private var groupsSection: some View {
-        Section("Groups") {
-            Button {
-                dismissKeyboard()
-                onShowGroups()
-            } label: {
-                HStack {
-                    Label("Groups", systemImage: "folder")
-                    Spacer()
-                    Text("\(store.groupSummaries.count)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .contentShape(Rectangle())
-            }
-
-            selectionRow(
-                title: "Group Favorites",
-                systemImage: "heart.fill",
-                badge: favoriteGroupCount > 0 ? favoriteGroupCount : nil,
-                selection: .favoriteGroups
-            )
-        }
-    }
-
-    // MARK: - Row
-
-    private func selectionRow(title: String, systemImage: String, badge: Int?, selection: PlaylistSelection) -> some View {
-        Button {
-            dismissKeyboard()
-            onSelectChannels(selection)
-        } label: {
-            #if os(tvOS)
-                let isFocused = focusedItem == .selection(selection)
-            #else
-                let isFocused = false
-            #endif
-
-            HStack {
-                Label(title, systemImage: systemImage)
-                Spacer()
-                if let badge {
-                    Text("\(badge)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(isFocused ? .black : .secondary)
-                        .monospacedDigit()
-                }
-            }
-            .foregroundStyle(primaryRowColor(isFocused: isFocused))
-            .contentShape(Rectangle())
-        }
-        #if os(tvOS)
-        .focused($focusedItem, equals: .selection(selection))
-        #else
-        .focusable()
-        #endif
-    }
-
-    private func primaryRowColor(isFocused: Bool) -> Color {
-        #if os(tvOS)
-            isFocused ? .black : .primary
-        #else
-            .primary
-        #endif
-    }
-
-    private func dismissKeyboard() {
+    func dismissKeyboard() {
         #if os(iOS)
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         #endif
     }
-}
 
-#if os(tvOS)
-    private enum SidebarFocusedItem: Hashable {
-        case playlist(UUID)
-        case selection(PlaylistSelection)
-        case addPlaylist
+    static func metric<T>(tvOS: T, ios: T) -> T {
+        #if os(tvOS)
+            tvOS
+        #else
+            ios
+        #endif
     }
-#endif
+
+    var sectionSpacing: CGFloat { Self.metric(tvOS: 40, ios: 24) }
+    var horizontalPadding: CGFloat { Self.metric(tvOS: 48, ios: 18) }
+    var verticalPadding: CGFloat { Self.metric(tvOS: 32, ios: 16) }
+    var heroSpacing: CGFloat { Self.metric(tvOS: 24, ios: 14) }
+    var heroArtworkSize: CGFloat { Self.metric(tvOS: 96, ios: 64) }
+    var heroTitleFont: Font { Self.metric(tvOS: .title2.weight(.bold), ios: .title3.weight(.bold)) }
+    var heroPadding: CGFloat { Self.metric(tvOS: 28, ios: 18) }
+    var gridSpacing: CGFloat { Self.metric(tvOS: 24, ios: 14) }
+    var tileIconFont: Font { Self.metric(tvOS: .title2.weight(.semibold), ios: .title3.weight(.semibold)) }
+    var tileIconBadgeSize: CGFloat { Self.metric(tvOS: 54, ios: 40) }
+    var tileTitleFont: Font { Self.metric(tvOS: .title3.weight(.semibold), ios: .headline) }
+    var tilePadding: CGFloat { Self.metric(tvOS: 24, ios: 16) }
+    var tileMinHeight: CGFloat { Self.metric(tvOS: 164, ios: 112) }
+    var recentArtworkSize: CGFloat { Self.metric(tvOS: 64, ios: 44) }
+    var recentCardWidth: CGFloat { Self.metric(tvOS: 320, ios: 210) }
+}

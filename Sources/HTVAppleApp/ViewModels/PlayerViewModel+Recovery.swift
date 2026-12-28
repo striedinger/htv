@@ -49,8 +49,13 @@ extension PlayerViewModel {
     ) {
         guard let player = avPlayerEngine?.player,
               let channel = currentChannel,
-              priority.ignoresUserPaused || !isUserPaused,
-              recoveryAttempts < Self.maxRecoveryAttempts else { return }
+              priority.ignoresUserPaused || !isUserPaused else { return }
+
+        guard recoveryAttempts < Self.maxRecoveryAttempts else {
+            isRetryAvailable = true
+            errorMessage = "This channel isn't playing right now. Tap Try Again or choose another channel."
+            return
+        }
 
         if let pendingRecoveryPriority,
            pendingRecoveryPriority.rawValue >= priority.rawValue
@@ -71,6 +76,7 @@ extension PlayerViewModel {
         pendingRecoveryPriority = nil
 
         let attempt = recoveryAttempts + 1
+        let effectiveDelay = priority == .soft ? delay : Self.backoffDelay(forAttempt: attempt)
         pendingRecoveryPriority = priority
         Self.logger.warning(
             """
@@ -80,7 +86,7 @@ extension PlayerViewModel {
             """
         )
         recoveryTask = Task { [weak self, weak player, weak item] in
-            try? await Task.sleep(for: delay)
+            try? await Task.sleep(for: effectiveDelay)
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 defer {
@@ -94,7 +100,8 @@ extension PlayerViewModel {
                 }
                 guard self.recoveryIsStillNeeded(item: item, player: player, channelID: channelID, priority: priority) else { return }
 
-                self.errorMessage = "\(reason). Reconnecting \(attempt)/\(Self.maxRecoveryAttempts)..."
+                self.isRetryAvailable = false
+                self.errorMessage = "Reconnecting (\(attempt) of \(Self.maxRecoveryAttempts))..."
                 self.recoveryAttempts = attempt
                 Self.logger.warning("Recovery firing reason=\(reason, privacy: .public) attempt=\(attempt, privacy: .public)")
                 self.shouldSeekToLiveOnReady = true
@@ -103,6 +110,12 @@ extension PlayerViewModel {
                 self.observePlayback()
             }
         }
+    }
+
+    static func backoffDelay(forAttempt attempt: Int) -> Duration {
+        let baseSeconds = min(pow(2.0, Double(max(1, attempt))), 8.0)
+        let jitter = Double.random(in: 0 ... 0.5)
+        return .milliseconds(Int((baseSeconds + jitter) * 1000))
     }
 
     private func recoveryIsStillNeeded(item: AVPlayerItem, player: AVPlayer, channelID: UUID, priority: RecoveryPriority) -> Bool {
@@ -125,7 +138,8 @@ extension PlayerViewModel {
 
     func scheduleRecoveryIfAllowed(for item: AVPlayerItem, reason: String, delay: Duration) {
         if let status = blockingHTTPStatus(for: item) {
-            errorMessage = "Cannot play: provider returned HTTP \(status). Stop other active streams or try another network."
+            isRetryAvailable = true
+            errorMessage = Self.blockingHTTPMessage(for: status)
             Self.logger.error("Recovery blocked reason=\(reason, privacy: .public) httpStatus=\(status, privacy: .public)")
             return
         }

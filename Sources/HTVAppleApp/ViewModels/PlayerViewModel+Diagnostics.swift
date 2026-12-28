@@ -37,6 +37,19 @@ extension PlayerViewModel {
         }
     }
 
+    static func blockingHTTPMessage(for status: Int) -> String {
+        switch status {
+        case 401:
+            "Your login for this playlist was rejected (HTTP 401). Please check your account details."
+        case 404, 410:
+            "This channel is currently offline (HTTP \(status))."
+        case 403, 451, 458:
+            "This channel couldn't start (HTTP \(status)). Another device may already be watching, or your connection is blocked."
+        default:
+            "This channel couldn't be played right now (HTTP \(status))."
+        }
+    }
+
     static func httpStatus(in text: String) -> Int? {
         guard let range = text.range(of: #"HTTP\s+(\d{3})"#, options: .regularExpression) else { return nil }
         let match = String(text[range])
@@ -186,7 +199,7 @@ extension PlayerViewModel {
         components.query = nil
         let pathComponents = components.path.split(separator: "/")
         if pathComponents.first == "live", pathComponents.count >= 4 {
-            components.path = "/live/[redacted]/[redacted]/\(pathComponents.last ?? "stream")"
+            components.path = "/live/redacted/redacted/\(pathComponents.last ?? "stream")"
         }
         return components.string ?? "[redacted URL]"
     }

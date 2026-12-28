@@ -10,10 +10,8 @@ import SwiftUI
             let controller = AutoShowControlsPlayerVC()
             controller.player = playerViewModel.avPlayerEngine?.player
             controller.showsPlaybackControls = true
+            controller.onRetry = { [weak vm = playerViewModel] in vm?.retryCurrentChannel() }
             controller.setupErrorOverlay()
-            controller.onTogglePlayback = { [weak vm = playerViewModel] in vm?.togglePlayback() }
-            controller.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
-            controller.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
             controller.updateChannelGuide(playerViewModel: playerViewModel)
             return controller
         }
@@ -30,7 +28,7 @@ import SwiftUI
                 controller.flashControls()
             }
             coordinator.lastChannelID = currentID
-            controller.showError(playerViewModel.errorMessage)
+            controller.showError(playerViewModel.errorMessage, canRetry: playerViewModel.isRetryAvailable)
             controller.updateChannelGuide(playerViewModel: playerViewModel)
         }
 
@@ -40,15 +38,15 @@ import SwiftUI
     }
 
     public final class AutoShowControlsPlayerVC: AVPlayerViewController {
-        var onTogglePlayback: (() -> Void)?
-        var onPrevious: (() -> Void)?
-        var onNext: (() -> Void)?
+        var onRetry: (() -> Void)? {
+            didSet { errorBanner.onRetry = onRetry }
+        }
+
         private let errorBanner = PlayerErrorBanner(textStyle: .headline, displayDuration: .seconds(8))
         private var channelGuideVC: TVChannelGuideViewController?
 
         override public func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-
             showsPlaybackControls = true
         }
 
@@ -70,12 +68,11 @@ import SwiftUI
             errorBanner.install(in: overlay, topInset: 28, sideInset: 60)
         }
 
-        func showError(_ message: String?) {
+        func showError(_ message: String?, canRetry: Bool) {
             setupErrorOverlay()
-            errorBanner.show(message)
+            errorBanner.show(message, canRetry: canRetry)
         }
     }
-
 #endif
 
 #if os(iOS)
@@ -100,6 +97,7 @@ import SwiftUI
             let coordinator = context.coordinator
             coordinator.viewModel = playerViewModel
             coordinator.host = host
+            coordinator.errorBanner.onRetry = { [weak vm = playerViewModel] in vm?.retryCurrentChannel() }
 
             guard let player = playerViewModel.avPlayerEngine?.player else { return }
 
@@ -109,41 +107,7 @@ import SwiftUI
                     container.updateChannelGuide(playerViewModel: playerViewModel)
                     coordinator.flashControlsIfChannelChanged(playerViewModel.currentChannel?.id)
                 } else {
-                    let container = coordinator.containerVC ?? {
-                        let kbVC = KeyboardPlayerVC()
-                        kbVC.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
-                        kbVC.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
-                        kbVC.onSeekToLive = { [weak vm = playerViewModel] in vm?.seekToLive() }
-                        kbVC.allowsPictureInPicturePlayback = true
-                        kbVC.canStartPictureInPictureAutomaticallyFromInline = true
-                        kbVC.allowsVideoFrameAnalysis = false
-                        kbVC.speeds = []
-                        kbVC.showsPlaybackControls = true
-                        kbVC.delegate = coordinator
-
-                        let newContainer = ChannelSwipeContainerVC(playerVC: kbVC)
-                        newContainer.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
-                        newContainer.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
-                        newContainer.nextChannelInfo = { [weak vm = playerViewModel] in
-                            guard let channel = vm?.nextChannel else { return nil }
-                            return (channel.name, channel.normalizedGroupTitle)
-                        }
-                        newContainer.previousChannelInfo = { [weak vm = playerViewModel] in
-                            guard let channel = vm?.previousChannel else { return nil }
-                            return (channel.name, channel.normalizedGroupTitle)
-                        }
-                        newContainer.onWillDismiss = { [weak coordinator] in
-                            coordinator?.isDismissingPlayer = true
-                        }
-                        newContainer.onDismissed = { [weak vm = playerViewModel] in
-                            vm?.stop()
-                        }
-
-                        coordinator.containerVC = newContainer
-                        newContainer.updateChannelGuide(playerViewModel: playerViewModel)
-                        return newContainer
-                    }()
-
+                    let container = coordinator.containerVC ?? coordinator.makeContainer(playerViewModel: playerViewModel)
                     container.playerVC.player = player
                     container.updateChannelGuide(playerViewModel: playerViewModel)
                     coordinator.lastChannelID = playerViewModel.currentChannel?.id
@@ -156,7 +120,7 @@ import SwiftUI
                 coordinator.isDismissingPlayer = false
             }
 
-            coordinator.showError(playerViewModel.errorMessage)
+            coordinator.showError(playerViewModel.errorMessage, canRetry: playerViewModel.isRetryAvailable)
         }
 
         @MainActor
@@ -172,17 +136,53 @@ import SwiftUI
             weak var host: PlayerPresentationHostVC?
             var isDismissingPlayer = false
             var isInPictureInPicture = false
+            private var restoredFromPiP = false
+
+            func makeContainer(playerViewModel: PlayerViewModel) -> ChannelSwipeContainerVC {
+                let kbVC = KeyboardPlayerVC()
+                kbVC.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
+                kbVC.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
+                kbVC.onSeekToLive = { [weak vm = playerViewModel] in vm?.seekToLive() }
+                kbVC.allowsPictureInPicturePlayback = true
+                kbVC.canStartPictureInPictureAutomaticallyFromInline = true
+                kbVC.allowsVideoFrameAnalysis = false
+                kbVC.speeds = []
+                kbVC.showsPlaybackControls = true
+                kbVC.delegate = self
+
+                let newContainer = ChannelSwipeContainerVC(playerVC: kbVC)
+                newContainer.onNext = { [weak vm = playerViewModel] in vm?.playNext() }
+                newContainer.onPrevious = { [weak vm = playerViewModel] in vm?.playPrevious() }
+                newContainer.nextChannelInfo = { [weak vm = playerViewModel] in
+                    guard let channel = vm?.nextChannel else { return nil }
+                    return (channel.name, channel.normalizedGroupTitle)
+                }
+                newContainer.previousChannelInfo = { [weak vm = playerViewModel] in
+                    guard let channel = vm?.previousChannel else { return nil }
+                    return (channel.name, channel.normalizedGroupTitle)
+                }
+                newContainer.onWillDismiss = { [weak self] in
+                    self?.isDismissingPlayer = true
+                }
+                newContainer.onDismissed = { [weak vm = playerViewModel] in
+                    vm?.stop()
+                }
+
+                containerVC = newContainer
+                newContainer.updateChannelGuide(playerViewModel: playerViewModel)
+                return newContainer
+            }
 
             func setupErrorOverlay(on controller: AVPlayerViewController) {
                 guard let overlay = controller.contentOverlayView, overlay.window != nil else { return }
                 errorBanner.install(in: overlay, topInset: 16, sideInset: 24)
             }
 
-            func showError(_ message: String?) {
+            func showError(_ message: String?, canRetry: Bool) {
                 if let playerVC {
                     setupErrorOverlay(on: playerVC)
                 }
-                errorBanner.show(message)
+                errorBanner.show(message, canRetry: canRetry)
             }
 
             func flashControlsIfChannelChanged(_ channelID: UUID?) {
@@ -213,12 +213,13 @@ import SwiftUI
                     guard let self,
                           let container else { return }
                     setupErrorOverlay(on: container.playerVC)
-                    showError(viewModel?.errorMessage)
+                    showError(viewModel?.errorMessage, canRetry: viewModel?.isRetryAvailable ?? false)
                 }
             }
 
             public func playerViewControllerWillStartPictureInPicture(_: AVPlayerViewController) {
                 isInPictureInPicture = true
+                restoredFromPiP = false
                 containerVC?.isInPictureInPicture = true
                 isDismissingPlayer = false
             }
@@ -226,6 +227,11 @@ import SwiftUI
             public func playerViewControllerDidStopPictureInPicture(_: AVPlayerViewController) {
                 isInPictureInPicture = false
                 containerVC?.isInPictureInPicture = false
+                let isVisible = containerVC?.presentingViewController != nil
+                if !restoredFromPiP, !isVisible {
+                    viewModel?.handlePictureInPictureStopped(restoredUI: false)
+                }
+                restoredFromPiP = false
             }
 
             public func playerViewController(
@@ -241,6 +247,7 @@ import SwiftUI
                     return
                 }
 
+                restoredFromPiP = true
                 var top: UIViewController = host
                 while let next = top.presentedViewController {
                     top = next
@@ -259,6 +266,7 @@ import SwiftUI
                 host = nil
                 isDismissingPlayer = false
                 isInPictureInPicture = false
+                restoredFromPiP = false
             }
         }
 
@@ -266,5 +274,4 @@ import SwiftUI
             coordinator.cleanup()
         }
     }
-
 #endif

@@ -71,6 +71,10 @@
 
         private var previewView: UIView?
         private var channelGuideHost: UIHostingController<PlayerChannelGuideOverlay>?
+        private let channelBar = UIStackView()
+        private let previousButton = UIButton(type: .system)
+        private let guideButton = UIButton(type: .system)
+        private let nextButton = UIButton(type: .system)
         private weak var playerViewModel: PlayerViewModel?
         private var guideState: GuideState?
         private var swipeDirection: SwipeDirection = .none
@@ -80,7 +84,7 @@
             let currentChannelID: UUID?
         }
 
-        private enum SwipeDirection { case none, upward, downward }
+        enum SwipeDirection { case none, upward, downward }
 
         init(playerVC: KeyboardPlayerVC) {
             self.playerVC = playerVC
@@ -124,6 +128,64 @@
             let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
             longPress.minimumPressDuration = 0.35
             view.addGestureRecognizer(longPress)
+
+            setupGuideButton()
+        }
+
+        private func setupGuideButton() {
+            var prevConfig = UIButton.Configuration.glass()
+            prevConfig.image = UIImage(systemName: "chevron.up")
+            prevConfig.cornerStyle = .capsule
+            prevConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+            previousButton.configuration = prevConfig
+            previousButton.addTarget(self, action: #selector(handlePreviousTap), for: .primaryActionTriggered)
+            previousButton.accessibilityLabel = "Previous Channel"
+
+            var guideConfig = UIButton.Configuration.glass()
+            guideConfig.title = "Channels"
+            guideConfig.image = UIImage(systemName: "list.bullet")
+            guideConfig.imagePadding = 8
+            guideConfig.cornerStyle = .capsule
+            guideConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
+            guideButton.configuration = guideConfig
+            guideButton.addTarget(self, action: #selector(handleGuideButtonTap), for: .primaryActionTriggered)
+            guideButton.accessibilityLabel = "Open Channel List"
+
+            var nextConfig = UIButton.Configuration.glass()
+            nextConfig.image = UIImage(systemName: "chevron.down")
+            nextConfig.cornerStyle = .capsule
+            nextConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+            nextButton.configuration = nextConfig
+            nextButton.addTarget(self, action: #selector(handleNextTap), for: .primaryActionTriggered)
+            nextButton.accessibilityLabel = "Next Channel"
+
+            channelBar.axis = .horizontal
+            channelBar.spacing = 8
+            channelBar.alignment = .center
+            channelBar.translatesAutoresizingMaskIntoConstraints = false
+            channelBar.addArrangedSubview(previousButton)
+            channelBar.addArrangedSubview(guideButton)
+            channelBar.addArrangedSubview(nextButton)
+            view.addSubview(channelBar)
+
+            NSLayoutConstraint.activate([
+                channelBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+                channelBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -68),
+            ])
+        }
+
+        @objc private func handlePreviousTap() {
+            onPrevious?()
+            playerVC.flashControls()
+        }
+
+        @objc private func handleNextTap() {
+            onNext?()
+            playerVC.flashControls()
+        }
+
+        @objc private func handleGuideButtonTap() {
+            showChannelGuide()
         }
 
         override var keyCommands: [UIKeyCommand]? {
@@ -151,6 +213,9 @@
 
         func updateChannelGuide(playerViewModel: PlayerViewModel) {
             self.playerViewModel = playerViewModel
+            channelBar.isHidden = playerViewModel.channelList.count <= 1 || channelGuideHost?.view.isHidden == false
+            previousButton.isEnabled = playerViewModel.hasPrevious
+            nextButton.isEnabled = playerViewModel.hasNext
             let state = GuideState(
                 channelListRevision: playerViewModel.channelListRevision,
                 currentChannelID: playerViewModel.currentChannel?.id
@@ -190,6 +255,7 @@
 
             host.rootView = makeChannelGuideOverlay(playerViewModel: playerViewModel)
             view.bringSubviewToFront(host.view)
+            channelBar.isHidden = true
             host.view.alpha = 0
             host.view.isHidden = false
             UIView.animate(withDuration: 0.2) {
@@ -203,6 +269,7 @@
                 host.view.alpha = 0
             } completion: { _ in
                 host.view.isHidden = true
+                self.channelBar.isHidden = (self.playerViewModel?.channelList.count ?? 0) <= 1
             }
         }
 
@@ -223,7 +290,7 @@
             )
         }
 
-        @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
+        @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
             guard channelGuideHost?.view.isHidden != false else { return }
             let translation = gesture.translation(in: view)
 
@@ -231,6 +298,7 @@
             case .began:
                 swipeDirection = .none
                 playerVC.showsPlaybackControls = false
+                channelBar.isHidden = true
 
             case .changed:
                 handlePanChanged(translation)
@@ -242,8 +310,10 @@
                 break
             }
         }
+    }
 
-        private func handlePanChanged(_ translation: CGPoint) {
+    private extension ChannelSwipeContainerVC {
+        func handlePanChanged(_ translation: CGPoint) {
             guard abs(translation.y) > abs(translation.x) else { return }
 
             let newDirection: SwipeDirection = translation.y < 0 ? .upward : .downward
@@ -274,7 +344,7 @@
             }
         }
 
-        private func handlePanEnded(translation: CGPoint, velocity: CGPoint) {
+        func handlePanEnded(translation: CGPoint, velocity: CGPoint) {
             let threshold = view.bounds.height * 0.25
             let shouldComplete = abs(translation.y) > threshold || abs(velocity.y) > 1000
             let hasTarget = targetChannelInfo(for: swipeDirection) != nil
@@ -299,10 +369,11 @@
                 self.previewView = nil
                 self.swipeDirection = .none
                 self.playerVC.flashControls()
+                self.channelBar.isHidden = (self.playerViewModel?.channelList.count ?? 0) <= 1
             }
         }
 
-        private func targetChannelInfo(for direction: SwipeDirection) -> (name: String, group: String)? {
+        func targetChannelInfo(for direction: SwipeDirection) -> (name: String, group: String)? {
             switch direction {
             case .upward:
                 nextChannelInfo?()
@@ -313,7 +384,7 @@
             }
         }
 
-        private func snapBack() {
+        func snapBack() {
             let baseY: CGFloat = swipeDirection == .upward ? view.bounds.height : -view.bounds.height
             UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0) {
                 self.playerVC.view.transform = .identity
@@ -323,16 +394,17 @@
                 self.previewView = nil
                 self.swipeDirection = .none
                 self.playerVC.showsPlaybackControls = true
+                self.channelBar.isHidden = (self.playerViewModel?.channelList.count ?? 0) <= 1
             }
         }
 
-        private func rubberBandClamp(_ offset: CGFloat, limit: CGFloat) -> CGFloat {
+        func rubberBandClamp(_ offset: CGFloat, limit: CGFloat) -> CGFloat {
             let sign: CGFloat = offset < 0 ? -1 : 1
             let absOffset = abs(offset)
             return sign * limit * (1 - exp(-absOffset / limit))
         }
 
-        private func makePreviewView(name: String, group: String) -> UIView {
+        func makePreviewView(name: String, group: String) -> UIView {
             let container = UIView()
             container.backgroundColor = .black
 

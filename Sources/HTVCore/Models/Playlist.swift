@@ -63,7 +63,32 @@ public struct PlaylistSource: Identifiable, Codable, Hashable, Sendable {
         case .demo: "Demo"
         case .remote: value.flatMap { URL(string: $0)?.host } ?? "M3U Playlist"
         case .pasted: "Pasted Playlist"
-        case .xtream: xtreamCredentials?.server ?? "Xtream"
+        case .xtream: xtreamCredentials?.baseURL?.host ?? xtreamCredentials?.server ?? "Xtream"
+        }
+    }
+
+    public func matches(_ other: PlaylistSource) -> Bool {
+        if id == other.id {
+            return true
+        }
+        guard kind == other.kind else { return false }
+        switch kind {
+        case .demo:
+            return false
+        case .remote:
+            let lhs = value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let rhs = other.value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return lhs != nil && lhs == rhs
+        case .pasted:
+            let lhs = value?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let rhs = other.value?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return lhs != nil && lhs == rhs
+        case .xtream:
+            guard let lhs = xtreamCredentials, let rhs = other.xtreamCredentials else { return false }
+            let lhsBase = lhs.baseURL?.absoluteString.lowercased() ?? lhs.server.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let rhsBase = rhs.baseURL?.absoluteString.lowercased() ?? rhs.server.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return lhsBase == rhsBase
+                && lhs.username.trimmingCharacters(in: .whitespacesAndNewlines) == rhs.username.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 }
@@ -101,6 +126,19 @@ public enum PlaylistSelection: Hashable, Sendable {
     case favorites
     case favoriteGroups
     case group(String)
+
+    public var displayTitle: String {
+        switch self {
+        case .all:
+            "All Channels"
+        case .favorites:
+            "Favorite Channels"
+        case .favoriteGroups:
+            "Favorite Groups"
+        case let .group(title):
+            title
+        }
+    }
 }
 
 public struct Playlist: Identifiable, Hashable, Sendable {

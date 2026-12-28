@@ -14,5 +14,10 @@ public protocol PlayerEngine: AnyObject {
     func play()
     func pause()
     func togglePlayback()
+    func seekToLive()
     func stop()
+}
+
+public extension PlayerEngine {
+    func seekToLive() {}
 }

@@ -43,6 +43,36 @@ struct PlaylistLoaderTests {
         #expect(playlist.channels.allSatisfy { $0.streamURL.path.hasPrefix("/live/user/pass/") })
     }
 
+    @Test("pasted M3U extracts #EXTVLCOPT headers and strips BOM")
+    func pastedPlaylistExtractsVLCHeadersAndStripsBOM() async throws {
+        let content = """
+        \u{FEFF}#EXTM3U
+        #EXTINF:-1 group-title="News",Morning News
+        #EXTVLCOPT:http-user-agent=CustomAgent/1.0
+        #EXTVLCOPT:http-referrer=https://ref.example.com
+        https://example.com/morning.m3u8
+        """
+        let loader = RemotePlaylistLoader()
+        let playlist = try await loader.loadPlaylist(from: .pasted(content))
+
+        #expect(playlist.channels.count == 1)
+        #expect(playlist.channels[0].httpHeaders["User-Agent"] == "CustomAgent/1.0")
+        #expect(playlist.channels[0].httpHeaders["Referer"] == "https://ref.example.com")
+    }
+
+    @Test("loader rejects invalid sources and non-2xx HTTP status")
+    func loaderRejectsInvalidInputs() async {
+        let loader = RemotePlaylistLoader(session: Self.routedSession())
+
+        await #expect(throws: PlaylistLoadingError.invalidSource) {
+            _ = try await loader.loadPlaylist(from: .pasted("   "))
+        }
+
+        await #expect(throws: PlaylistLoadingError.invalidResponseStatus(404)) {
+            _ = try await loader.loadPlaylist(from: .remote(Self.url("https://example.com/missing.m3u")))
+        }
+    }
+
     private static func routedSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RoutedURLProtocol.self]
@@ -99,9 +129,12 @@ private final class RoutedURLProtocol: URLProtocol, @unchecked Sendable {
     }
 
     override func startLoading() {
-        guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
-        else {
+        guard let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        let statusCode = url.path.contains("missing") ? 404 : 200
+        guard let response = HTTPURLResponse(url: url, statusCode: statusCode, httpVersion: nil, headerFields: nil) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }

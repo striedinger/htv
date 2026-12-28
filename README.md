@@ -4,14 +4,14 @@ A native IPTV player for iOS and tvOS. Load M3U playlists or Xtream Codes creden
 
 ## Features
 
-- **Multiple playlist sources** — M3U URL, Xtream Codes login, or built-in demo streams
-- **Channel browsing** — grouped by category with search, filtering, and channel count badges
-- **Favorites** — persisted across launches, with swipe actions (iOS) or context menu (tvOS)
-- **TikTok-style channel switching** — swipe vertically on iOS to slide between channels with a visual transition
-- **Native playback** — AVPlayerViewController with full system controls, PiP support (iOS), and Siri Remote support (tvOS)
-- **Keyboard navigation** — full keyboard support on iOS: arrow keys, Escape to close, Cmd+N to add playlist, Cmd+R to refresh
-- **Offline resilience** — cached playlists and logos load instantly; the app keeps working when the source is unavailable
-- **Dark mode** — always-on dark theme on both platforms
+- **Multiple playlist sources** — M3U URL, Xtream Codes login, pasted M3U text, or built-in demo streams (with edit/rename support)
+- **Channel browsing** — grouped by category with search, filtering, per-playlist favorite groups, Continue Watching, and Recently Watched
+- **Favorites** — persisted across launches, with 1-tap heart buttons and swipe actions (iOS) or context menu (tvOS)
+- **Effortless channel switching** — swipe vertically, tap the Liquid Glass **Channels** button, or long-press on iOS; use the native in-player channel guide overlay on tvOS
+- **Native playback** — AVPlayerViewController with full system controls, PiP support (iOS), audio interruption handling, and automatic recovery with manual retry
+- **Keyboard navigation** — full keyboard support on iOS: arrow keys, Escape to close, Cmd+N to add playlist, Cmd+R to refresh, Cmd+F to search
+- **Offline resilience** — per-playlist encrypted cache and bounded logo cache load instantly; a clear Liquid Glass warning banner lets you keep watching saved channels when a source is unavailable
+- **Dark mode** — always-on dark theme with native Liquid Glass on both platforms
 
 ## Requirements
 
@@ -82,12 +82,11 @@ htv/
 │   │   ├── Services/           # PlaylistStore, PlayerEngine, loaders, storage
 │   │   └── Support/            # Sample data
 │   └── HTVAppleApp/            # Shared SwiftUI layer (iOS + tvOS)
-│       ├── App/                # Theme utilities
-│       ├── Platform/           # AVPlayerEngine
-│       ├── ViewModels/         # PlayerViewModel
+│       ├── Platform/           # AVPlayerEngine, EncryptedFileStoring, PlayerErrorBanner
+│       ├── ViewModels/         # PlayerViewModel (+Diagnostics, +Recovery)
 │       └── Views/
-│           ├── Components/     # PlaylistSettingsView, SidebarSectionView, ChannelArtworkView
-│           └── Screens/        # HTVRootView, ChannelListView, PlayerScreen, EmptyStateView
+│           ├── Components/     # PlaylistSettingsView, SidebarSectionView, ChannelArtworkView, PrivacyPolicyView
+│           └── Screens/        # HTVRootView, ChannelListView, GroupPickerView, PlayerScreen, iOSPlayerControllers, PlayerChannelGuideOverlay, TVChannelGuideViewController
 ├── Tests/HTVCoreTests/         # Swift Testing suite
 ├── Package.swift               # SPM manifest
 ├── project.yml                 # XcodeGen spec

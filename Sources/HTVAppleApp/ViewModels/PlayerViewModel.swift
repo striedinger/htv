@@ -17,6 +17,7 @@ public final class PlayerViewModel {
     public private(set) var channelListRevision = 0
     private var currentIndex: Int?
     public var errorMessage: String?
+    public var isRetryAvailable = false
     public var onChannelPlayed: ((Channel) -> Void)?
 
     static let maxRecoveryAttempts = 3
@@ -123,6 +124,7 @@ public final class PlayerViewModel {
             if errorMessage != nil {
                 errorMessage = nil
             }
+            isRetryAvailable = false
             waitingRecoveryTask?.cancel()
             waitingRecoveryTask = nil
             scheduleStablePlaybackReset(for: item)
@@ -140,6 +142,7 @@ public final class PlayerViewModel {
         switch item.status {
         case .readyToPlay:
             Self.logger.info("Item readyToPlay current=\(self.currentChannel?.name ?? "none", privacy: .private)")
+            avPlayerEngine?.updateNowPlayingLiveStatus(for: item)
             guard shouldSeekToLiveOnReady,
                   let player = avPlayerEngine?.player,
                   player.currentItem === item else { return }
@@ -212,7 +215,9 @@ public final class PlayerViewModel {
             errorLogObserver = nil
         }
     }
+}
 
+extension PlayerViewModel {
     public var avPlayerEngine: AVPlayerEngine? {
         engine as? AVPlayerEngine
     }
@@ -249,10 +254,25 @@ public final class PlayerViewModel {
     }
 
     public func seekToLive() {
-        guard let player = avPlayerEngine?.player,
-              let item = player.currentItem else { return }
-        seekToLiveEdge(on: player, item: item, allowsBackwardSeek: true, reason: "User seek to live")
-        player.play()
+        if let player = avPlayerEngine?.player,
+           let item = player.currentItem
+        {
+            seekToLiveEdge(on: player, item: item, allowsBackwardSeek: true, reason: "User seek to live")
+            player.play()
+        } else {
+            engine.seekToLive()
+        }
+    }
+
+    public func retryCurrentChannel() {
+        guard let channel = currentChannel else { return }
+        switchTo(channel, at: currentIndex)
+    }
+
+    public func handlePictureInPictureStopped(restoredUI: Bool) {
+        if !restoredUI {
+            stop()
+        }
     }
 
     public func togglePlayback() {
@@ -280,12 +300,15 @@ public final class PlayerViewModel {
 
     private func switchTo(_ channel: Channel, at index: Int?) {
         errorMessage = nil
+        isRetryAvailable = false
         recoveryAttempts = 0
         shouldSeekToLiveOnReady = false
         isUserPaused = false
         currentChannel = channel
         currentIndex = index
-        Self.logger.info("Play channel=\(channel.name, privacy: .private) url=\(channel.streamURL.absoluteString, privacy: .private)")
+        Self.logger.info(
+            "Play channel=\(channel.name, privacy: .private) url=\(Self.redactedURL(channel.streamURL), privacy: .private)"
+        )
         cleanupObservers()
         engine.play(channel: channel)
         onChannelPlayed?(channel)
@@ -298,6 +321,7 @@ public final class PlayerViewModel {
         recoveryAttempts = 0
         shouldSeekToLiveOnReady = false
         isUserPaused = false
+        isRetryAvailable = false
         currentChannel = nil
         currentIndex = nil
         channelList = []

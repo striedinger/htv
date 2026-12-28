@@ -1,3 +1,4 @@
+import Foundation
 @testable import HTVAppleShared
 @testable import HTVCore
 import Testing
@@ -177,5 +178,59 @@ struct PlayerViewModelTests {
         viewModel.play(Self.channels[0], in: Array(Self.channels.prefix(2)))
         #expect(viewModel.channelListRevision != revision)
         #expect(viewModel.hasNext)
+    }
+
+    @MainActor
+    @Test("retryCurrentChannel replays the active channel and clears error state")
+    func retryCurrentChannelReplays() {
+        let engine = StubPlayerEngine()
+        let viewModel = makeViewModel(channel: Self.channels[1], channels: Self.channels, engine: engine)
+        viewModel.errorMessage = "Temporary error"
+        viewModel.isRetryAvailable = true
+
+        viewModel.retryCurrentChannel()
+
+        #expect(engine.playCount == 2)
+        #expect(viewModel.currentChannel == Self.channels[1])
+        #expect(viewModel.errorMessage == nil)
+        #expect(!viewModel.isRetryAvailable)
+    }
+
+    @MainActor
+    @Test("PiP stop without restoring UI stops playback")
+    func pipStopWithoutRestoreStopsPlayback() {
+        let engine = StubPlayerEngine()
+        let viewModel = makeViewModel(channel: Self.channels[0], channels: Self.channels, engine: engine)
+
+        viewModel.handlePictureInPictureStopped(restoredUI: true)
+        #expect(viewModel.isPresentingPlayer)
+        #expect(engine.stopCount == 0)
+
+        viewModel.handlePictureInPictureStopped(restoredUI: false)
+        #expect(!viewModel.isPresentingPlayer)
+        #expect(engine.stopCount == 1)
+    }
+
+    @MainActor
+    @Test("diagnostics redact credentials and format tailored HTTP messages")
+    func diagnosticsHelpers() {
+        let xtreamURL = Self.channels[0].streamURL
+        #expect(PlayerViewModel.redactedURL(xtreamURL) == xtreamURL.absoluteString)
+
+        if let secretURL = URL(string: "https://user:secret@tv.example.com/live/alice/pass123/42.m3u8?token=xyz") {
+            let redacted = PlayerViewModel.redactedURL(secretURL)
+            #expect(!redacted.contains("alice"))
+            #expect(!redacted.contains("pass123"))
+            #expect(!redacted.contains("secret"))
+            #expect(!redacted.contains("token=xyz"))
+            #expect(redacted.contains("/live/redacted/redacted/42.m3u8"))
+        }
+
+        #expect(PlayerViewModel.httpStatus(in: "Server returned HTTP 403 Forbidden") == 403)
+        #expect(PlayerViewModel.isBlockingHTTPStatus(401))
+        #expect(!PlayerViewModel.isBlockingHTTPStatus(503))
+        #expect(PlayerViewModel.blockingHTTPMessage(for: 401).contains("401"))
+        #expect(PlayerViewModel.blockingHTTPMessage(for: 404).contains("offline"))
+        #expect(PlayerViewModel.blockingHTTPMessage(for: 403).contains("403"))
     }
 }
