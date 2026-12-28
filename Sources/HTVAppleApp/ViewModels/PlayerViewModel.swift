@@ -157,7 +157,7 @@ public final class PlayerViewModel {
 
     private func handleStall(_ item: AVPlayerItem) {
         guard avPlayerEngine?.player.currentItem === item else { return }
-        errorMessage = "Playback stalled while buffering"
+        errorMessage = appLocalized("Playback stalled while buffering")
         Self.logger.warning("Item playback stalled")
         attemptSoftRecovery(for: item, reason: "Playback stalled")
     }

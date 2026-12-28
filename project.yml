@@ -39,6 +39,13 @@ targets:
     info:
       path: AppleApp/Sources/iOS/Info.plist
       properties:
+        CFBundleLocalizations:
+          - en
+          - es
+          - fr
+          - de
+          - pt-BR
+          - zh-Hans
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.
@@ -70,6 +77,13 @@ targets:
     info:
       path: AppleApp/Sources/tvOS/Info.plist
       properties:
+        CFBundleLocalizations:
+          - en
+          - es
+          - fr
+          - de
+          - pt-BR
+          - zh-Hans
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: HTV uses the local network to play streams from playlist sources on your network.

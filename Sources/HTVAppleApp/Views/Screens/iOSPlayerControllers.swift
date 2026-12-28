@@ -27,15 +27,20 @@
                     action: #selector(handlePrevious),
                     input: UIKeyCommand.inputUpArrow,
                     modifierFlags: [],
-                    discoverabilityTitle: "Previous Channel"
+                    discoverabilityTitle: appLocalized("Previous Channel")
                 ),
                 UIKeyCommand(
                     action: #selector(handleNext),
                     input: UIKeyCommand.inputDownArrow,
                     modifierFlags: [],
-                    discoverabilityTitle: "Next Channel"
+                    discoverabilityTitle: appLocalized("Next Channel")
                 ),
-                UIKeyCommand(action: #selector(handleLive), input: "l", modifierFlags: [], discoverabilityTitle: "Jump to Live"),
+                UIKeyCommand(
+                    action: #selector(handleLive),
+                    input: "l",
+                    modifierFlags: [],
+                    discoverabilityTitle: appLocalized("Jump to Live")
+                ),
             ]
         }
 
@@ -139,17 +144,17 @@
             prevConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
             previousButton.configuration = prevConfig
             previousButton.addTarget(self, action: #selector(handlePreviousTap), for: .primaryActionTriggered)
-            previousButton.accessibilityLabel = "Previous Channel"
+            previousButton.accessibilityLabel = appLocalized("Previous Channel")
 
             var guideConfig = UIButton.Configuration.glass()
-            guideConfig.title = "Channels"
+            guideConfig.title = appLocalized("Channels")
             guideConfig.image = UIImage(systemName: "list.bullet")
             guideConfig.imagePadding = 8
             guideConfig.cornerStyle = .capsule
             guideConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
             guideButton.configuration = guideConfig
             guideButton.addTarget(self, action: #selector(handleGuideButtonTap), for: .primaryActionTriggered)
-            guideButton.accessibilityLabel = "Open Channel List"
+            guideButton.accessibilityLabel = appLocalized("Open Channel List")
 
             var nextConfig = UIButton.Configuration.glass()
             nextConfig.image = UIImage(systemName: "chevron.down")
@@ -157,7 +162,7 @@
             nextConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
             nextButton.configuration = nextConfig
             nextButton.addTarget(self, action: #selector(handleNextTap), for: .primaryActionTriggered)
-            nextButton.accessibilityLabel = "Next Channel"
+            nextButton.accessibilityLabel = appLocalized("Next Channel")
 
             channelBar.axis = .horizontal
             channelBar.spacing = 8
@@ -194,7 +199,7 @@
                     action: #selector(handleEscape),
                     input: UIKeyCommand.inputEscape,
                     modifierFlags: [],
-                    discoverabilityTitle: "Close Player"
+                    discoverabilityTitle: appLocalized("Close Player")
                 ),
             ]
         }

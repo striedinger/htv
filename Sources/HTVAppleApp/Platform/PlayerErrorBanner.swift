@@ -30,7 +30,7 @@
             label.numberOfLines = 3
 
             var buttonConfig = UIButton.Configuration.filled()
-            buttonConfig.title = "Try Again"
+            buttonConfig.title = appLocalized("Try Again")
             buttonConfig.cornerStyle = .capsule
             buttonConfig.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
             retryButton.configuration = buttonConfig

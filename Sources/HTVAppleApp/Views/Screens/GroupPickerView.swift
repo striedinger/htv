@@ -27,7 +27,7 @@ public struct GroupPickerView: View {
                 HStack(spacing: 16) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                    TextField("Search groups", text: $store.groupSearchText)
+                    TextField(appLocalized("Search groups"), text: $store.groupSearchText)
                     if !store.groupSearchText.isEmpty {
                         Button {
                             store.groupSearchText = ""
@@ -62,14 +62,14 @@ public struct GroupPickerView: View {
         .overlay {
             if !isFiltering, allFiltered.isEmpty {
                 if store.groupSearchText.htvSearchQuery.isEmpty {
-                    ContentUnavailableView("No Groups", systemImage: "folder")
+                    ContentUnavailableView(appLocalized("No Groups"), systemImage: "folder")
                 } else {
                     ContentUnavailableView.search(text: store.groupSearchText)
                 }
             }
         }
         #if os(iOS)
-        .searchable(text: $store.groupSearchText, prompt: "Search groups")
+        .searchable(text: $store.groupSearchText, prompt: appLocalized("Search groups"))
         #endif
         #if os(tvOS)
         .focusSection()
@@ -121,7 +121,7 @@ public struct GroupPickerView: View {
                     Task { await store.toggleFavoriteGroup(title: group.title) }
                 } label: {
                     Label(
-                        isFavorite ? "Remove Favorite Group" : "Add Favorite Group",
+                        isFavorite ? appLocalized("Remove Favorite Group") : appLocalized("Add Favorite Group"),
                         systemImage: isFavorite ? "star.slash" : "star"
                     )
                 }
@@ -150,7 +150,7 @@ public struct GroupPickerView: View {
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
-                .accessibilityLabel(isFavorite ? "Remove \(group.title) from Favorite Groups" : "Add \(group.title) to Favorite Groups")
+                .accessibilityLabel(isFavorite ? appLocalized("Remove Favorite Group") : appLocalized("Add Favorite Group"))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -165,7 +165,7 @@ public struct GroupPickerView: View {
                         Task { await store.toggleFavoriteGroup(title: group.title) }
                     } label: {
                         Label(
-                            isFavorite ? "Unfavorite Group" : "Favorite Group",
+                            isFavorite ? appLocalized("Unfavorite Group") : appLocalized("Favorite Group"),
                             systemImage: isFavorite ? "star.slash" : "star"
                         )
                     }
@@ -216,7 +216,7 @@ private struct GroupRow: View {
                 Text(group.title)
                     .font(.headline)
                     .lineLimit(1)
-                Text(group.count == 1 ? "1 channel" : "\(group.count) channels")
+                Text(group.count == 1 ? appLocalized("1 channel") : appLocalized("\(group.count) channels"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()

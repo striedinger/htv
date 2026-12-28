@@ -37,7 +37,7 @@ public struct PlaylistSettingsView: View {
     }
 
     private var navigationTitleText: String {
-        isEditing ? "Edit Playlist" : "Add Playlist"
+        isEditing ? appLocalized("Edit Playlist") : appLocalized("Add Playlist")
     }
 
     public var body: some View {
@@ -68,12 +68,12 @@ public struct PlaylistSettingsView: View {
             if !isEditing {
                 Section {
                     Picker(selection: $sourceTab) {
-                        Label("Link", systemImage: "link").tag(PlaylistSourceKind.remote)
-                        Label("Account", systemImage: "server.rack").tag(PlaylistSourceKind.xtream)
-                        Label("Paste", systemImage: "doc.on.clipboard").tag(PlaylistSourceKind.pasted)
-                        Label("Demo", systemImage: "play.rectangle").tag(PlaylistSourceKind.demo)
+                        Label(appLocalized("Link"), systemImage: "link").tag(PlaylistSourceKind.remote)
+                        Label(appLocalized("Account"), systemImage: "server.rack").tag(PlaylistSourceKind.xtream)
+                        Label(appLocalized("Paste"), systemImage: "doc.on.clipboard").tag(PlaylistSourceKind.pasted)
+                        Label(appLocalized("Demo"), systemImage: "play.rectangle").tag(PlaylistSourceKind.demo)
                     } label: {
-                        Label("How would you like to add channels?", systemImage: "list.bullet.rectangle")
+                        Label(appLocalized("How would you like to add channels?"), systemImage: "list.bullet.rectangle")
                     }
                     #if os(tvOS)
                     .pickerStyle(.inline)
@@ -81,17 +81,17 @@ public struct PlaylistSettingsView: View {
                     .pickerStyle(.segmented)
                     #endif
                 } header: {
-                    Text("Playlist Type")
+                    Text(appLocalized("Playlist Type"))
                 }
             }
 
             Section {
-                TextField("e.g. Living Room TV", text: $customName)
+                TextField(appLocalized("e.g. Living Room TV"), text: $customName)
                     .autocorrectionDisabled()
             } header: {
-                Text("Name")
+                Text(appLocalized("Name"))
             } footer: {
-                Text("Give this playlist an easy-to-recognize name.")
+                Text(appLocalized("Give this playlist an easy-to-recognize name."))
             }
 
             sourceInput
@@ -102,8 +102,11 @@ public struct PlaylistSettingsView: View {
                 } label: {
                     HStack {
                         Spacer()
-                        Label(isEditing ? "Save Changes" : "Add Playlist", systemImage: isEditing ? "checkmark" : "plus")
-                            .font(.headline)
+                        Label(
+                            isEditing ? appLocalized("Save Changes") : appLocalized("Add Playlist"),
+                            systemImage: isEditing ? "checkmark" : "plus"
+                        )
+                        .font(.headline)
                         if isSaving {
                             ProgressView()
                                 .padding(.leading, 8)
@@ -129,24 +132,24 @@ public struct PlaylistSettingsView: View {
                     Button(role: .destructive) {
                         isConfirmingDelete = true
                     } label: {
-                        Label("Delete All Data", systemImage: "trash")
+                        Label(appLocalized("Delete All Data"), systemImage: "trash")
                     }
                 }
             }
 
             if !isEditing {
-                Section("About") {
+                Section(appLocalized("About")) {
                     NavigationLink {
                         PrivacyPolicyView()
                     } label: {
-                        Label("Privacy", systemImage: "hand.raised")
+                        Label(appLocalized("Privacy"), systemImage: "hand.raised")
                     }
                 }
             }
         }
         .htvAmbientListBackground()
-        .confirmationDialog("Delete all HTV data?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete All Data", role: .destructive) {
+        .confirmationDialog(appLocalized("Delete all HTV data?"), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button(appLocalized("Delete All Data"), role: .destructive) {
                 Task {
                     await store.clearAll()
                     ImageCache.default.clearMemoryCache()
@@ -154,9 +157,9 @@ public struct PlaylistSettingsView: View {
                     dismiss()
                 }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(appLocalized("Cancel"), role: .cancel) {}
         } message: {
-            Text("This removes playlists, credentials, favorites, viewing history, and cached artwork from this device.")
+            Text(appLocalized("This removes playlists, credentials, favorites, viewing history, and cached artwork from this device."))
         }
     }
 
@@ -172,28 +175,28 @@ public struct PlaylistSettingsView: View {
                 #endif
                     .autocorrectionDisabled()
             } header: {
-                Text("Playlist Link (M3U)")
+                Text(appLocalized("Playlist Link (M3U)"))
             } footer: {
-                Text("Paste the web address provided by your TV service.")
+                Text(appLocalized("Paste the web address provided by your TV service."))
             }
         case .xtream:
             Section {
-                TextField("Server address (e.g. http://provider.com:8080)", text: $xtreamServer)
+                TextField(appLocalized("Server address (e.g. http://provider.com:8080)"), text: $xtreamServer)
                 #if os(iOS)
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
                 #endif
                     .autocorrectionDisabled()
-                TextField("Username", text: $xtreamUsername)
+                TextField(appLocalized("Username"), text: $xtreamUsername)
                 #if os(iOS)
                     .textInputAutocapitalization(.never)
                 #endif
                     .autocorrectionDisabled()
-                SecureField("Password", text: $xtreamPassword)
+                SecureField(appLocalized("Password"), text: $xtreamPassword)
             } header: {
-                Text("Xtream Codes Login")
+                Text(appLocalized("Xtream Codes Login"))
             } footer: {
-                Text("Your login is encrypted and stored only on this device.")
+                Text(appLocalized("Your login is encrypted and stored only on this device."))
             }
         case .pasted:
             Section {
@@ -203,17 +206,17 @@ public struct PlaylistSettingsView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                 #else
-                    TextField("Paste #EXTM3U playlist text", text: $pastedInput, axis: .vertical)
+                    TextField(appLocalized("Paste #EXTM3U playlist text"), text: $pastedInput, axis: .vertical)
                         .autocorrectionDisabled()
                 #endif
             } header: {
-                Text("Playlist Text (M3U)")
+                Text(appLocalized("Playlist Text (M3U)"))
             } footer: {
-                Text("Paste the full text of an M3U playlist starting with #EXTM3U.")
+                Text(appLocalized("Paste the full text of an M3U playlist starting with #EXTM3U."))
             }
         case .demo:
             Section {
-                Text("Adds a built-in set of free sample channels so you can test playback right away.")
+                Text(appLocalized("Adds a built-in set of free sample channels so you can test playback right away."))
                     .foregroundStyle(.secondary)
             }
         }
@@ -279,7 +282,7 @@ public struct PlaylistSettingsView: View {
         if success {
             dismiss()
         } else {
-            errorMessage = store.lastErrorDescription ?? "Could not load this playlist. Please check the details and try again."
+            errorMessage = store.lastErrorDescription ?? appLocalized("Could not load this playlist. Please check the details and try again.")
         }
     }
 }

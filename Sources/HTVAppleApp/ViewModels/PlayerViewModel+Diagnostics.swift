@@ -40,13 +40,13 @@ extension PlayerViewModel {
     static func blockingHTTPMessage(for status: Int) -> String {
         switch status {
         case 401:
-            "Your login for this playlist was rejected (HTTP 401). Please check your account details."
+            appLocalized("Your login for this playlist was rejected (HTTP 401). Please check your account details.")
         case 404, 410:
-            "This channel is currently offline (HTTP \(status))."
+            appLocalized("This channel is currently offline (HTTP \(status)).")
         case 403, 451, 458:
-            "This channel couldn't start (HTTP \(status)). Another device may already be watching, or your connection is blocked."
+            appLocalized("This channel couldn't start (HTTP \(status)). Another device may already be watching, or your connection is blocked.")
         default:
-            "This channel couldn't be played right now (HTTP \(status))."
+            appLocalized("This channel couldn't be played right now (HTTP \(status)).")
         }
     }
 

@@ -11,6 +11,7 @@ A native IPTV player for iOS and tvOS. Load M3U playlists or Xtream Codes creden
 - **Native playback** — AVPlayerViewController with full system controls, PiP support (iOS), audio interruption handling, and automatic recovery with manual retry
 - **Keyboard navigation** — full keyboard support on iOS: arrow keys, Escape to close, Cmd+N to add playlist, Cmd+R to refresh, Cmd+F to search
 - **Offline resilience** — per-playlist encrypted cache and bounded logo cache load instantly; a clear Liquid Glass warning banner lets you keep watching saved channels when a source is unavailable
+- **Localized in 6 languages** — English, Spanish, French, German, Portuguese (Brazil), and Simplified Chinese
 - **Dark mode** — always-on dark theme with native Liquid Glass on both platforms
 
 ## Requirements

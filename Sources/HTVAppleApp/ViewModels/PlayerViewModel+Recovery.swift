@@ -34,7 +34,7 @@ extension PlayerViewModel {
                       self.avPlayerEngine?.player.currentItem === item,
                       self.avPlayerEngine?.player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
 
-                self.errorMessage = "Still buffering"
+                self.errorMessage = appLocalized("Still buffering")
                 Self.logger.warning("Waiting recovery firing for stuck waitingToPlayAtSpecifiedRate")
                 self.attemptSoftRecovery(for: item, reason: "Still buffering")
             }
@@ -53,7 +53,7 @@ extension PlayerViewModel {
 
         guard recoveryAttempts < Self.maxRecoveryAttempts else {
             isRetryAvailable = true
-            errorMessage = "This channel isn't playing right now. Tap Try Again or choose another channel."
+            errorMessage = appLocalized("This channel isn't playing right now. Tap Try Again or choose another channel.")
             return
         }
 
@@ -101,7 +101,7 @@ extension PlayerViewModel {
                 guard self.recoveryIsStillNeeded(item: item, player: player, channelID: channelID, priority: priority) else { return }
 
                 self.isRetryAvailable = false
-                self.errorMessage = "Reconnecting (\(attempt) of \(Self.maxRecoveryAttempts))..."
+                self.errorMessage = appLocalized("Reconnecting (\(attempt) of \(Self.maxRecoveryAttempts))...")
                 self.recoveryAttempts = attempt
                 Self.logger.warning("Recovery firing reason=\(reason, privacy: .public) attempt=\(attempt, privacy: .public)")
                 self.shouldSeekToLiveOnReady = true

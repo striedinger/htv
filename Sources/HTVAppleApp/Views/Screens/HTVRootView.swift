@@ -142,7 +142,7 @@ public struct HTVRootView: View {
 
             Spacer(minLength: 8)
 
-            Button("Try Again") {
+            Button(appLocalized("Try Again")) {
                 Task { await store.refreshSelected() }
             }
             .buttonStyle(.glassProminent)
@@ -154,7 +154,7 @@ public struct HTVRootView: View {
                 Image(systemName: "xmark")
             }
             .buttonStyle(.glass)
-            .accessibilityLabel("Dismiss warning")
+            .accessibilityLabel(appLocalized("Dismiss warning"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -185,7 +185,7 @@ public struct HTVRootView: View {
             GroupPickerView(store: store) { selection in
                 pushChannels(selection)
             }
-            .navigationTitle("Groups")
+            .navigationTitle(appLocalized("Groups"))
             .toolbar { refreshToolbarItem }
         }
     }
@@ -193,10 +193,10 @@ public struct HTVRootView: View {
     @ToolbarContentBuilder
     private var refreshToolbarItem: some ToolbarContent {
         ToolbarItem(placement: refreshToolbarPlacement) {
-            Button("Refresh Playlist", systemImage: "arrow.clockwise") {
+            Button(appLocalized("Refresh Playlist"), systemImage: "arrow.clockwise") {
                 Task { await store.refreshSelected() }
             }
-            .help("Refresh Playlist")
+            .help(appLocalized("Refresh Playlist"))
             .disabled(store.isLoading)
             #if os(iOS)
                 .keyboardShortcut("r", modifiers: .command)

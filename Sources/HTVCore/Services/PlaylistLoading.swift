@@ -15,15 +15,15 @@ public enum PlaylistLoadingError: LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .invalidSource:
-            "The playlist source is not valid."
+            coreLocalized("The playlist source is not valid.")
         case .invalidEncoding:
-            "The playlist could not be decoded as text."
+            coreLocalized("The playlist could not be decoded as text.")
         case let .invalidResponseStatus(statusCode):
-            "The playlist source returned HTTP status \(statusCode)."
+            coreLocalized("The playlist source returned HTTP status \(statusCode).")
         case .emptyPlaylist:
-            "The playlist did not contain any playable channels."
+            coreLocalized("The playlist did not contain any playable channels.")
         case let .responseTooLarge(maximumBytes):
-            "The playlist exceeds the \(maximumBytes / 1024 / 1024) MB size limit."
+            coreLocalized("The playlist exceeds the \(maximumBytes / 1024 / 1024) MB size limit.")
         }
     }
 }

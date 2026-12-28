@@ -48,7 +48,7 @@ extension PlaylistStore {
             playlist = try await loader.loadPlaylist(from: source)
         } catch {
             if existingID != nil {
-                warningMessage = "Could not refresh \(source.displayName). Showing saved channels."
+                warningMessage = coreLocalized("Could not refresh \(source.displayName). Showing saved channels.")
             }
             lastErrorDescription = error.localizedDescription
             return

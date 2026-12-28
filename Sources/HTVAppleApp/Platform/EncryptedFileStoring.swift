@@ -231,9 +231,9 @@ public enum SecureStorageError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidEncryptedData:
-            "Could not encrypt stored playlist data."
+            appLocalized("Could not encrypt stored playlist data.")
         case let .keychain(status):
-            "Could not access secure storage (\(status))."
+            appLocalized("Could not access secure storage (\(Int(status))).")
         }
     }
 }

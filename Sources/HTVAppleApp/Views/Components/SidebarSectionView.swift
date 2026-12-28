@@ -136,7 +136,7 @@ private extension SidebarSectionView {
                     ChannelArtworkView(channel: channel, size: heroArtworkSize)
 
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(isResuming ? "CONTINUE WATCHING" : "START WATCHING")
+                        Text(appLocalized(isResuming ? "CONTINUE WATCHING" : "START WATCHING"))
                             .font(.caption.weight(.bold))
                             .tracking(0.6)
                             .foregroundStyle(.secondary)
@@ -156,7 +156,7 @@ private extension SidebarSectionView {
 
                     Spacer(minLength: 6)
 
-                    Label("Watch", systemImage: "play.fill")
+                    Label(appLocalized("Watch"), systemImage: "play.fill")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .fixedSize()
@@ -175,7 +175,7 @@ private extension SidebarSectionView {
                     Button {
                         Task { await store.clearLastPlayed() }
                     } label: {
-                        Label("Clear Watch History", systemImage: "xmark.circle")
+                        Label(appLocalized("Clear Watch History"), systemImage: "xmark.circle")
                     }
                 }
             }
@@ -184,13 +184,15 @@ private extension SidebarSectionView {
 
     func browseGrid(playlist: Playlist) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("Watch")
+            sectionHeader(appLocalized("Watch"))
 
             GlassEffectContainer(spacing: 16) {
                 LazyVGrid(columns: tileColumns, spacing: gridSpacing) {
                     browseTile(
-                        title: "All Channels",
-                        subtitle: "\(playlist.channels.count) channels",
+                        title: appLocalized("All Channels"),
+                        subtitle: playlist.channels.count == 1
+                            ? appLocalized("1 channel")
+                            : appLocalized("\(playlist.channels.count) channels"),
                         systemImage: "tv.fill",
                         tint: .blue
                     ) {
@@ -199,8 +201,10 @@ private extension SidebarSectionView {
                     }
 
                     browseTile(
-                        title: "Favorites",
-                        subtitle: cachedFavoriteCount == 1 ? "1 channel" : "\(cachedFavoriteCount) channels",
+                        title: appLocalized("Favorites"),
+                        subtitle: cachedFavoriteCount == 1
+                            ? appLocalized("1 channel")
+                            : appLocalized("\(cachedFavoriteCount) channels"),
                         systemImage: "heart.fill",
                         tint: .pink
                     ) {
@@ -209,8 +213,10 @@ private extension SidebarSectionView {
                     }
 
                     browseTile(
-                        title: "Groups",
-                        subtitle: store.groupSummaries.count == 1 ? "1 group" : "\(store.groupSummaries.count) groups",
+                        title: appLocalized("Groups"),
+                        subtitle: store.groupSummaries.count == 1
+                            ? appLocalized("1 group")
+                            : appLocalized("\(store.groupSummaries.count) groups"),
                         systemImage: "folder.fill",
                         tint: .cyan
                     ) {
@@ -219,8 +225,10 @@ private extension SidebarSectionView {
                     }
 
                     browseTile(
-                        title: "Favorite Groups",
-                        subtitle: favoriteGroupCount == 1 ? "1 group" : "\(favoriteGroupCount) groups",
+                        title: appLocalized("Favorite Groups"),
+                        subtitle: favoriteGroupCount == 1
+                            ? appLocalized("1 group")
+                            : appLocalized("\(favoriteGroupCount) groups"),
                         systemImage: "star.fill",
                         tint: .yellow
                     ) {
@@ -269,7 +277,7 @@ private extension SidebarSectionView {
 
     func recentlyWatchedStrip(channels: [Channel], playlist: Playlist) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("Recently Watched")
+            sectionHeader(appLocalized("Recently Watched"))
 
             ScrollView(.horizontal) {
                 GlassEffectContainer(spacing: 14) {
@@ -309,12 +317,12 @@ private extension SidebarSectionView {
     var playlistsSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                sectionHeader("Playlists")
+                sectionHeader(appLocalized("Playlists"))
                 Spacer()
                 Button {
                     isShowingAddPlaylist = true
                 } label: {
-                    Label("Add Playlist", systemImage: "plus")
+                    Label(appLocalized("Add Playlist"), systemImage: "plus")
                         .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.glass)
@@ -355,7 +363,9 @@ private extension SidebarSectionView {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
-                    Text("\(playlist.channels.count) channels • Updated \(playlist.loadedAt, style: .relative) ago")
+                    Text(playlist.channels.count == 1
+                        ? appLocalized("1 channel")
+                        : appLocalized("\(playlist.channels.count) channels"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -368,7 +378,7 @@ private extension SidebarSectionView {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.title3)
                         .foregroundStyle(Color.accentColor)
-                        .accessibilityLabel("Active Playlist")
+                        .accessibilityLabel(appLocalized("Active Playlist"))
                 }
             }
             .padding(.horizontal, 16)
@@ -381,28 +391,28 @@ private extension SidebarSectionView {
             Button {
                 onEditPlaylist(playlist)
             } label: {
-                Label("Edit Playlist", systemImage: "pencil")
+                Label(appLocalized("Edit Playlist"), systemImage: "pencil")
             }
 
             Button(role: .destructive) {
                 Task { await store.removePlaylist(id: playlist.id) }
             } label: {
-                Label("Remove Playlist", systemImage: "trash")
+                Label(appLocalized("Remove Playlist"), systemImage: "trash")
             }
         }
     }
 
     var emptyWelcomeCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Welcome to HTV")
+            Text(appLocalized("Welcome to HTV"))
                 .font(.title2.weight(.bold))
-            Text("Add a playlist link or account to start watching live TV.")
+            Text(appLocalized("Add a playlist link or account to start watching live TV."))
                 .font(.body)
                 .foregroundStyle(.secondary)
             Button {
                 isShowingAddPlaylist = true
             } label: {
-                Label("Add Your First Playlist", systemImage: "plus")
+                Label(appLocalized("Add Your First Playlist"), systemImage: "plus")
                     .font(.headline)
             }
             .buttonStyle(.glassProminent)

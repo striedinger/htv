@@ -60,10 +60,10 @@ public struct PlaylistSource: Identifiable, Codable, Hashable, Sendable {
 
     public var displayName: String {
         switch kind {
-        case .demo: "Demo"
-        case .remote: value.flatMap { URL(string: $0)?.host } ?? "M3U Playlist"
-        case .pasted: "Pasted Playlist"
-        case .xtream: xtreamCredentials?.baseURL?.host ?? xtreamCredentials?.server ?? "Xtream"
+        case .demo: coreLocalized("Demo")
+        case .remote: value.flatMap { URL(string: $0)?.host } ?? coreLocalized("M3U Playlist")
+        case .pasted: coreLocalized("Pasted Playlist")
+        case .xtream: xtreamCredentials?.baseURL?.host ?? xtreamCredentials?.server ?? coreLocalized("Xtream")
         }
     }
 
@@ -130,11 +130,11 @@ public enum PlaylistSelection: Hashable, Sendable {
     public var displayTitle: String {
         switch self {
         case .all:
-            "All Channels"
+            coreLocalized("All Channels")
         case .favorites:
-            "Favorite Channels"
+            coreLocalized("Favorite Channels")
         case .favoriteGroups:
-            "Favorite Groups"
+            coreLocalized("Favorite Groups")
         case let .group(title):
             title
         }

@@ -41,10 +41,10 @@
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Channels")
+                        Text(appLocalized("Channels"))
                             .font(.title3.weight(.semibold))
                         if let currentChannelName {
-                            Text("Now playing: \(currentChannelName)")
+                            Text(appLocalized("Now playing: \(currentChannelName)"))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -64,7 +64,7 @@
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(.secondary)
-                        TextField("Search channels", text: $searchText)
+                        TextField(appLocalized("Search channels"), text: $searchText)
                             .autocorrectionDisabled()
                         if !searchText.isEmpty {
                             Button {
@@ -162,7 +162,7 @@
                     if isCurrent {
                         Image(systemName: "play.fill")
                             .foregroundStyle(.green)
-                            .accessibilityLabel("Now Playing")
+                            .accessibilityLabel(appLocalized("Now Playing"))
                     }
                 }
                 .padding(.horizontal, 12)

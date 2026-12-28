@@ -29,7 +29,10 @@ let package = Package(
             dependencies: [
                 .product(name: "M3UKit", package: "M3UKit"),
             ],
-            path: "Sources/HTVCore"
+            path: "Sources/HTVCore",
+            resources: [
+                .process("Resources"),
+            ]
         ),
         .target(
             name: "HTVAppleShared",
@@ -37,7 +40,10 @@ let package = Package(
                 "HTVCore",
                 .product(name: "Kingfisher", package: "Kingfisher"),
             ],
-            path: "Sources/HTVAppleApp"
+            path: "Sources/HTVAppleApp",
+            resources: [
+                .process("Resources"),
+            ]
         ),
         .testTarget(
             name: "HTVCoreTests",

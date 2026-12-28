@@ -40,7 +40,7 @@
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            title = "Channels"
+            title = appLocalized("Channels")
             view.backgroundColor = .clear
             view.clipsToBounds = false
 
@@ -49,7 +49,7 @@
             view.addSubview(panelView)
 
             let titleLabel = UILabel()
-            titleLabel.text = "Channels"
+            titleLabel.text = appLocalized("Channels")
             titleLabel.font = .systemFont(ofSize: 38, weight: .semibold)
             titleLabel.textColor = .white
             titleLabel.translatesAutoresizingMaskIntoConstraints = false

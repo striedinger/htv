@@ -146,7 +146,7 @@ public final class PlaylistStore {
     @discardableResult
     public func addPlaylist(from source: PlaylistSource, customName: String? = nil) async -> Bool {
         guard !configuredSources.contains(where: { $0.matches(source) }) else {
-            lastErrorDescription = "This playlist has already been added."
+            lastErrorDescription = coreLocalized("This playlist has already been added.")
             return false
         }
 
@@ -214,7 +214,7 @@ public final class PlaylistStore {
         }
 
         guard !configuredSources.contains(where: { $0.id != sourceToLoad.id && $0.matches(sourceToLoad) }) else {
-            lastErrorDescription = "Another playlist already uses this source."
+            lastErrorDescription = coreLocalized("Another playlist already uses this source.")
             return false
         }
 

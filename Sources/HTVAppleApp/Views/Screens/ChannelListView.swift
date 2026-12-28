@@ -37,7 +37,7 @@ public struct ChannelListView: View {
                 HStack(spacing: 16) {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
-                    TextField("Search channels", text: $store.searchText)
+                    TextField(appLocalized("Search channels"), text: $store.searchText)
                     if !store.searchText.isEmpty {
                         Button {
                             store.searchText = ""
@@ -74,9 +74,9 @@ public struct ChannelListView: View {
             }
         }
         #if os(iOS)
-        .searchable(text: $store.searchText, isPresented: $isSearchPresented, prompt: "Search channels")
+        .searchable(text: $store.searchText, isPresented: $isSearchPresented, prompt: appLocalized("Search channels"))
         .background {
-            Button("Search") {
+            Button(appLocalized("Search")) {
                 isSearchPresented = true
             }
             .keyboardShortcut("f", modifiers: .command)
@@ -139,7 +139,7 @@ public struct ChannelListView: View {
                     }
                 } label: {
                     Label(
-                        isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                        isFavorite ? appLocalized("Remove from Favorites") : appLocalized("Add to Favorites"),
                         systemImage: isFavorite ? "heart.slash" : "heart"
                     )
                 }
@@ -164,7 +164,7 @@ public struct ChannelListView: View {
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
-                .accessibilityLabel(isFavorite ? "Remove \(channel.name) from Favorites" : "Add \(channel.name) to Favorites")
+                .accessibilityLabel(isFavorite ? appLocalized("Remove from Favorites") : appLocalized("Add to Favorites"))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -178,7 +178,7 @@ public struct ChannelListView: View {
                     Task { await store.toggleFavorite(channel) }
                 } label: {
                     Label(
-                        isFavorite ? "Unfavorite" : "Favorite",
+                        isFavorite ? appLocalized("Unfavorite") : appLocalized("Favorite"),
                         systemImage: isFavorite ? "heart.slash" : "heart"
                     )
                 }
@@ -230,27 +230,27 @@ public struct ChannelListView: View {
             switch selection {
             case .favorites:
                 ContentUnavailableView(
-                    "No Favorite Channels",
+                    appLocalized("No Favorite Channels"),
                     systemImage: "heart",
                     description: Text(favoriteHint)
                 )
             case .favoriteGroups:
                 ContentUnavailableView(
-                    "No Favorite Groups",
+                    appLocalized("No Favorite Groups"),
                     systemImage: "star",
-                    description: Text("Star a group from the Groups list to see its channels here.")
+                    description: Text(appLocalized("Star a group from the Groups list to see its channels here."))
                 )
             case .all, .group:
-                ContentUnavailableView("No Channels", systemImage: "tv")
+                ContentUnavailableView(appLocalized("No Channels"), systemImage: "tv")
             }
         }
     }
 
     private var favoriteHint: String {
         #if os(tvOS)
-            "Press and hold a channel to add it to your favorites."
+            appLocalized("Press and hold a channel to add it to your favorites.")
         #else
-            "Tap the heart next to any channel to save it here."
+            appLocalized("Tap the heart next to any channel to save it here.")
         #endif
     }
 
@@ -298,7 +298,7 @@ private struct ChannelRow: View {
                 Image(systemName: "heart.fill")
                     .font(tvValue(.body, ios: .subheadline))
                     .foregroundStyle(.red)
-                    .accessibilityLabel("Favorite")
+                    .accessibilityLabel(appLocalized("Favorite"))
             }
         }
         .padding(.vertical, tvValue(10, ios: 4))
