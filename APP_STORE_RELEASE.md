@@ -10,11 +10,11 @@
 
 ## Submission tasks
 
-- Publish the privacy policy on the product website and add its URL to App Store Connect.
-- Add the support URL and developer contact details to App Store Connect.
+- Enable GitHub Pages from `main` / `/docs`, then add `https://striedinger.github.io/htv/privacy.html` (Privacy Policy URL) and `https://striedinger.github.io/htv/support.html` (Support URL) in App Store Connect.
+- Set your Apple Developer Team (`DEVELOPMENT_TEAM`) in Xcode for both `HTViOS` and `HTVtvOS` (both now share `com.hstriedinger.htv` for Universal Purchase).
 - Confirm permission to redistribute every bundled demo stream or replace it with developer-owned media.
 - Include working HTTPS review credentials if App Review needs to exercise Xtream functionality.
-- Complete the App Privacy questionnaire consistently with the bundled privacy manifest.
+- Complete the App Privacy questionnaire ("Data Not Collected") consistently with the bundled privacy manifest.
 - Explain the `NSAllowsArbitraryLoads` exception using the review note above.
 - Test playback, background audio, Picture in Picture, focus, and remote controls on physical iPhone, iPad, and Apple TV hardware.
 - Confirm that iOS 26 and tvOS 26 are intentional minimum deployment targets.

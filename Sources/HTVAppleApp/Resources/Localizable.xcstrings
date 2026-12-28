@@ -3760,6 +3760,246 @@
           }
         }
       }
+    },
+    "privacy.body.choices": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwende Alle Daten löschen in den Einstellungen, um Wiedergabelisten, Zugangsdaten, Favoriten, Verlauf und zwischengespeicherte Logos von diesem Gerät zu entfernen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Delete All Data in Settings to remove playlists, credentials, favorites, viewing history, and cached artwork from this device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa Borrar todos los datos en Ajustes para eliminar listas, credenciales, favoritos, historial y logotipos guardados en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez Tout supprimer dans les réglages pour effacer les listes, identifiants, favoris, historique et images enregistrés sur cet appareil."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Apagar todos os dados nas Configurações para remover listas, credenciais, favoritos, histórico e imagens em cache deste dispositivo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以在设置中使用“删除所有数据”来清除此设备上的所有播放列表、凭据、收藏、观看记录和缓存图标。"
+          }
+        }
+      }
+    },
+    "privacy.body.contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Datenschutz- oder Supportanfragen nutze die Kontaktinformationen des Entwicklers im App Store-Eintrag von HTV."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For privacy or support requests, use the developer contact information on HTV’s App Store listing."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para consultas de privacidad o soporte, utiliza la información de contacto del desarrollador en la ficha de HTV en el App Store."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour toute demande concernant la confidentialité ou l'assistance, utilisez les coordonnées du développeur sur la fiche App Store de HTV."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para solicitações de privacidade ou suporte, use as informações de contato do desenvolvedor na página do HTV na App Store."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如有隐私或支持方面的请求，请使用 HTV 在 App Store 页面上的开发者联系方式。"
+          }
+        }
+      }
+    },
+    "privacy.body.content": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Greife nur auf Streams und Dienste zu, zu deren Nutzung du berechtigt bist. HTV bietet keine IPTV-Dienste von Drittanbietern an und empfiehlt diese auch nicht."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only access streams and services that you are authorized to use. HTV does not provide or endorse third-party IPTV services."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accede únicamente a transmisiones y servicios que estés autorizado a usar. HTV no proporciona ni respalda servicios IPTV de terceros."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accédez uniquement aux flux et services que vous êtes autorisé à utiliser. HTV ne fournit ni n'approuve aucun service IPTV tiers."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acesse apenas transmissões e serviços que você tem autorização para usar. O HTV não fornece nem endossa serviços de IPTV de terceiros."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请仅访问你有权使用的流媒体和服务。HTV 不提供也不背书任何第三方 IPTV 服务。"
+          }
+        }
+      }
+    },
+    "privacy.body.device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV speichert Wiedergabelisten, Favoriten, Verlauf und Zugangsdaten ausschließlich auf diesem Gerät. Listendaten werden verschlüsselt und der Schlüssel ist im System-Schlüsselbund geschützt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV stores playlists, favorites, viewing history, and provider credentials only on this device. Playlist data is encrypted, and its encryption key is protected by the system Keychain."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV guarda listas, favoritos, historial de reproducción y credenciales únicamente en este dispositivo. Los datos de las listas se cifran y su clave está protegida por el Llavero del sistema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV stocke vos listes, favoris, historique et identifiants uniquement sur cet appareil. Les données des listes sont chiffrées et la clé de chiffrement est protégée par le Trousseau système."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O HTV armazena listas, favoritos, histórico e credenciais apenas neste dispositivo. Os dados das listas são criptografados e a chave é protegida pelas Chaves do sistema."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV 仅在此设备上存储播放列表、收藏、观看记录和登录凭据。播放列表数据经过加密，加密密钥由系统钥匙串保护。"
+          }
+        }
+      }
+    },
+    "privacy.body.network": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV verbindet sich direkt mit den von dir gewählten Listen- und Streaming-Anbietern. Diese Anbieter erhalten die für die Anfrage erforderlichen Daten, einschließlich deiner IP-Adresse und eventueller Zugangsdaten. HTV betreibt keinen Proxy-Dienst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV connects directly to playlist and streaming providers selected by you. Those providers receive the information required for the request, including your IP address and any credentials you supplied. HTV does not operate a proxy service."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV se conecta directamente a los proveedores de listas y transmisión que tú eliges. Esos proveedores reciben la información necesaria para la solicitud, incluida tu dirección IP y las credenciales que proporciones. HTV no opera ningún servicio proxy."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV se connecte directement aux fournisseurs de listes et de diffusion que vous choisissez. Ces fournisseurs reçoivent les informations nécessaires à la requête, y compris votre adresse IP et vos identifiants. HTV n'exploite aucun service proxy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O HTV se conecta diretamente aos provedores de listas e transmissão escolhidos por você. Esses provedores recebem as informações necessárias para a solicitação, incluindo seu endereço IP e quaisquer credenciais fornecidas. O HTV não opera serviço de proxy."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTV 直接连接到你选择的播放列表和流媒体服务商。这些服务商会收到请求所需的信息，包括你的 IP 地址以及你提供的凭据。HTV 不运行代理服务。"
+          }
+        }
+      }
+    },
+    "privacy.body.tracking": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Entwickler erhebt, verkauft oder verwendet deine Daten nicht für Tracking oder Werbung. HTV enthält keine Analyse- oder Werbe-SDKs."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The developer does not collect, sell, or use your data for tracking or advertising. HTV contains no analytics or advertising SDKs."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El desarrollador no recopila, vende ni utiliza tus datos para seguimiento ni publicidad. HTV no incluye SDKs de análisis ni de anuncios."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le développeur ne collecte, ne vend et n'utilise pas vos données à des fins de suivi ou de publicité. HTV ne contient aucun SDK d'analyse ou de publicité."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O desenvolvedor não coleta, vende ou usa seus dados para rastreamento ou publicidade. O HTV não contém SDKs de análise ou anúncios."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开发者不会收集、出售或将你的数据用于追踪或广告。HTV 不包含任何统计分析或广告 SDK。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

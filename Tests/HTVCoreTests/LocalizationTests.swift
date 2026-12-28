@@ -16,6 +16,10 @@ struct LocalizationTests {
         if language != "en" {
             #expect(value != "All Channels")
         }
+
+        let privacyBody = bundle.localizedString(forKey: "privacy.body.device", value: nil, table: "Localizable")
+        #expect(!privacyBody.isEmpty)
+        #expect(privacyBody != "privacy.body.device")
     }
 
     @Test("HTVCore resolves translations for all supported languages", arguments: supportedLanguages)

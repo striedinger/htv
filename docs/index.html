@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HTV — Native IPTV Player for iOS &amp; tvOS</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      background: radial-gradient(circle at 15% 0%, rgba(37, 99, 235, 0.24), transparent 55%),
+                  linear-gradient(180deg, #0c1221 0%, #070a12 45%, #000 100%);
+      color: #f5f5f7;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 64px 24px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 28px;
+      margin-top: 24px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    h1 { font-size: 2.5rem; margin: 0 0 8px; letter-spacing: -0.02em; }
+    h2 { font-size: 1.25rem; margin: 0 0 8px; }
+    p { color: rgba(245, 245, 247, 0.78); margin: 0 0 12px; }
+    p:last-child { margin-bottom: 0; }
+    .links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+    a.button {
+      display: inline-block;
+      padding: 12px 20px;
+      border-radius: 999px;
+      background: #0a84ff;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    a.button.secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    footer { margin-top: 40px; font-size: 0.875rem; color: rgba(245, 245, 247, 0.5); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>HTV</h1>
+    <p>A simple, fast, native media player for your M3U playlists and Xtream Codes servers on iPhone, iPad, and Apple TV.</p>
+
+    <div class="links">
+      <a class="button" href="privacy.html">Privacy Policy</a>
+      <a class="button secondary" href="support.html">Support</a>
+    </div>
+
+    <div class="card">
+      <h2>Bring Your Own Playlists</h2>
+      <p>HTV is a general-purpose media player. It does not sell, provide, or index IPTV services or media streams. You add only the playlists and servers you are authorized to access.</p>
+    </div>
+
+    <div class="card">
+      <h2>Private by Design</h2>
+      <p>Your playlists, favorites, viewing history, and login credentials are encrypted and stored only on your device. HTV includes no analytics, tracking, or advertising SDKs.</p>
+    </div>
+
+    <footer>&copy; Hugo Striedinger</footer>
+  </main>
+</body>
+</html>
